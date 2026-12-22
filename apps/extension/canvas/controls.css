@@ -1,0 +1,81 @@
+#cortex-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 10px 0 18px;
+  font:
+    500 14px/1.5 system-ui,
+    sans-serif;
+}
+#cortex-toolbar [hidden] {
+  display: none !important;
+}
+#cortex-toolbar button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  border-radius: 10px;
+  background: #b83e40;
+  color: white;
+  padding: 10px 16px;
+}
+#cortex-toolbar button:hover {
+  background: #9b3236;
+}
+#cortex-toolbar > button:last-of-type {
+  background: #ffebe7;
+  color: #933431;
+}
+#cortex-toolbar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#cortex-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+  margin: 0;
+  cursor: pointer;
+}
+input[type="checkbox"].cortex-select {
+  appearance: auto;
+  position: static;
+  display: inline-block;
+  opacity: 1;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  vertical-align: middle;
+  margin: 0 10px 0 0;
+  cursor: pointer;
+  accent-color: #b83e40;
+}
+#cortex-toolbar button:focus-visible,
+input.cortex-select:focus-visible {
+  outline: 3px solid #b83e40;
+  outline-offset: 3px;
+}
+#cortex-links:empty {
+  display: none;
+}
+#cortex-links {
+  width: 100%;
+  border-radius: 12px;
+  background: #fdfcfb;
+  color: #302c31;
+}
+#cortex-links > div {
+  border-top: 1px solid #eae6e2;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+#cortex-links strong {
+  display: block;
+}
+#cortex-links input {
+  margin: 6px;
+}
+#cortex-links:has(> div):not(:has(> div:not([hidden]))) {
+  display: none;
+}

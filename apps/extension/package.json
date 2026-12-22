@@ -1,0 +1,19 @@
+{
+  "name": "@cortex/extension",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "lucide-react": "^0.545.0",
+    "@fontsource-variable/inter": "^5"
+  },
+  "devDependencies": {
+    "wxt": "^0.20",
+    "typescript": "^5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vite": "^6",
+    "playwright": "^1.55"
+  }
+}

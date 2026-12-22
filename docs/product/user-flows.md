@@ -1,0 +1,21 @@
+# User flows
+
+## From Modules to a guide
+
+1. Open a UCR Modules page and choose **Study with Cortex**. Select a PDF and a Canvas page from different modules.
+2. Inspect the page's linked slides in the side panel. Keep the slides, deselect the page text and confirm the count. A duplicate link to the same slides adds no extra item.
+3. Choose Exam Prep and enter “Focus on the differences between mitosis and meiosis.” Review readiness, processing disclosure and estimated usage. Sign in when required.
+4. Generate and continue browsing. Reopen the job from its completion notification. Open a citation in the reader and check the exact passage or slide.
+5. Mark a section for review. Return through **Continue studying** at the previous reading location.
+
+## Recover from unavailable content
+
+If a linked deck needs permission, open the original and retry or supply an authorized copy. If Canvas authentication expires, preserve the draft while the student signs in again. If only two of three items are ready, offer **Generate with 2 resources** and identify the excluded item. With no readable material, explain what needs attention before generation.
+
+## Revisit a guide
+
+When a resource changes, offer **Review changes** and **Update guide**. Leave the current version untouched until the student chooses an update. Keep the previous version accessible. If a note cannot be matched confidently, retain it with its original version.
+
+## Recover work
+
+After reconnection, resume a job from its last checkpoint or show a recoverable error. If two devices changed the same passage, show both versions for comparison. A student can restore a trashed guide within 30 days or delete it permanently.
