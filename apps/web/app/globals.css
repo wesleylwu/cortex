@@ -256,6 +256,11 @@ li .meter {
 .modal h2 {
   margin: 0;
 }
+.modal select {
+  margin: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+}
 :focus-visible {
   outline: 3px solid #7861dc;
   outline-offset: 2px;

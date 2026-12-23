@@ -337,8 +337,8 @@ export default function Home() {
               </p>
             )}
             {modal === "Settings" && (
-              <label>
-                Theme{" "}
+              <label className="flex items-center gap-4">
+                Theme
                 <select
                   value={theme}
                   onChange={(e) => setTheme(e.target.value)}
@@ -348,14 +348,6 @@ export default function Home() {
                   <option value="system">System</option>
                 </select>
               </label>
-            )}
-            {modal === "Settings" && (
-              <button
-                className="link"
-                onClick={() => setModal("Keyboard shortcuts")}
-              >
-                Keyboard shortcuts
-              </button>
             )}
             {modal === "Keyboard shortcuts" && (
               <div>

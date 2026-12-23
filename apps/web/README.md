@@ -6,7 +6,7 @@ Refreshing resets favorites and preferences. No account, extension, API
 server or keys are needed. Guide details show sample excerpts. Creation
 is a preview.
 
-Open Settings for themes and keyboard shortcuts. Use ⌘ K or Ctrl K to
+Open Settings for themes. Press ⌘ / or Ctrl / for shortcuts. Use ⌘ K or Ctrl K to
 search by title, course or excerpt. Type a destination such as Library
 and press Enter to go there.
 
