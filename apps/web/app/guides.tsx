@@ -1,0 +1,69 @@
+import { Ellipsis, Star } from "lucide-react";
+import type { Guide } from "./samples";
+
+function Progress({ progress }: { progress: number }) {
+  return (
+    <div className="meter">
+      <progress aria-label="Reading progress" value={progress} max={100} />
+      {progress}%
+    </div>
+  );
+}
+
+type Props = {
+  guide: Guide;
+  toggle: () => void;
+  open: () => void;
+  card?: boolean;
+};
+
+export function GuideItem({ guide, toggle, open, card }: Props) {
+  const { course, title, sources, opened, progress, favorite } = guide;
+  const actions = (
+    <div className="actions">
+      <button
+        aria-label={"Favorite " + title}
+        aria-pressed={favorite}
+        onClick={toggle}
+      >
+        <Star />
+      </button>
+      <button aria-label={"Details for " + title} onClick={open}>
+        <Ellipsis />
+      </button>
+    </div>
+  );
+  if (card)
+    return (
+      <article className={course.color}>
+        <header>
+          <course.Icon />
+          {course.code} · {course.name}
+          {actions}
+        </header>
+        <div className="p-5">
+          <h3>
+            <button onClick={open}>{title}</button>
+          </h3>
+          <small>
+            {sources} sources　·　{opened}
+          </small>
+          <Progress progress={progress} />
+        </div>
+      </article>
+    );
+  return (
+    <li className={course.color}>
+      <button className="title" onClick={open}>
+        <span className="badge">
+          <course.Icon />
+        </span>
+        {title}
+      </button>
+      <span className="badge">{course.code}</span>
+      <small>{opened}</small>
+      <Progress progress={progress} />
+      {actions}
+    </li>
+  );
+}

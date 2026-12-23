@@ -1,0 +1,28 @@
+{
+  "name": "@cortex/web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "check": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19",
+    "geist": "^1",
+    "lucide-react": "^0.545.0",
+    "radix-ui": "^1",
+    "class-variance-authority": "^0.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55",
+    "@tailwindcss/postcss": "^4",
+    "tailwindcss": "^4",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  }
+}

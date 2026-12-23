@@ -1,1 +1,1 @@
-packages: ["apps/extension"]
+packages: ["apps/extension", "apps/web"]

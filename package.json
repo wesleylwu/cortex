@@ -3,9 +3,11 @@
   "private": true,
   "packageManager": "pnpm@10.34.10",
   "scripts": {
+    "web": "pnpm --dir apps/web dev",
+    "test:web": "pnpm --dir apps/web test",
     "prototype": "pnpm --dir apps/extension exec vite prototype --host 127.0.0.1",
     "build": "pnpm --dir apps/extension exec wxt build",
-    "check": "pnpm --dir apps/extension exec tsc --noEmit",
+    "check": "pnpm --dir apps/extension exec tsc --noEmit && pnpm --dir apps/web check",
     "gemini": "uv run --directory apps/api python serve.py",
     "api": "uv run --directory apps/api uvicorn main:app"
   }

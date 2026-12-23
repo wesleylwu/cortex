@@ -1,0 +1,369 @@
+"use client";
+import { OfflineNotice } from "./status";
+import { Navigation, commands } from "./navigation";
+import { PanelLeftOpen } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, ListFilter, Search } from "lucide-react";
+import { Dialog } from "radix-ui";
+import { courses, samples, type Guide } from "./samples";
+import { GuideItem } from "./guides";
+
+const tabs = ["Recent", "In progress", "Favorites"];
+export default function Home() {
+  const [guides, setGuides] = useState(samples);
+  const [query, setQuery] = useState("");
+  const [course, setCourse] = useState("");
+  const [tab, setTab] = useState("Recent");
+  const [filters, setFilters] = useState(false);
+  const [destination, setDestination] = useState("Home");
+  const [section, setSection] = useState("Home");
+  const [preview, setPreview] = useState<Guide>();
+  const [collapsed, setCollapsed] = useState(false);
+  const [modal, setModal] = useState("");
+  const [theme, setTheme] = useState("light");
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  const search = useRef<HTMLInputElement>(null);
+  const home = section === "Home";
+  const term = query.trim().toLowerCase();
+  const results = guides.filter(
+    (g) =>
+      (!course || g.course.code === course) &&
+      (tab !== "In progress" || (g.progress > 0 && g.progress < 100)) &&
+      (tab !== "Favorites" || g.favorite) &&
+      [g.title, g.course.code, g.course.name, g.excerpt].some((value) =>
+        value.toLowerCase().includes(term),
+      ),
+  );
+  const visible =
+    home && !term && !course && tab === "Recent"
+      ? results.slice(0, 5)
+      : results;
+  function reset() {
+    setQuery("");
+    setCourse("");
+    setTab("Recent");
+    setFilters(false);
+  }
+  function go(name: string) {
+    if (window.matchMedia("(max-width: 760px)").matches) setCollapsed(true);
+    if (
+      [
+        "Settings",
+        "Sample account",
+        "Create study guide",
+        "Keyboard shortcuts",
+      ].includes(name)
+    ) {
+      setModal(name);
+      return;
+    }
+    reset();
+    setDestination(name);
+    if (courses.some((c) => c.code === name)) {
+      setCourse(name);
+      setSection("Library");
+    } else if (tabs.includes(name)) {
+      setTab(name);
+      setSection("Library");
+    } else setSection(name);
+  }
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const resize = () => setCollapsed(media.matches);
+    resize();
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (modal || preview || e.isComposing || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (e.metaKey || e.ctrlKey) {
+        if (k === "k") {
+          e.preventDefault();
+          if (window.matchMedia("(max-width: 760px)").matches)
+            setCollapsed(true);
+          requestAnimationFrame(() => {
+            search.current?.focus();
+            search.current?.select();
+          });
+        }
+        if (k === "/") {
+          e.preventDefault();
+          setModal("Keyboard shortcuts");
+        }
+        return;
+      }
+      if (k === "escape") {
+        setQuery("");
+        search.current?.blur();
+        setFilters(false);
+        if (window.matchMedia("(max-width: 760px)").matches) setCollapsed(true);
+        return;
+      }
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.closest("input,textarea,select"))
+      )
+        return;
+      if (e.repeat) return;
+      if (k === "[") setCollapsed((v) => !v);
+      if (k === "n") setModal("Create study guide");
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [modal, preview]);
+  function item(guide: Guide, card = false) {
+    return (
+      <GuideItem
+        key={guide.title}
+        card={card}
+        guide={guide}
+        open={() => setPreview(guide)}
+        toggle={() =>
+          setGuides(
+            guides.map((g) =>
+              g === guide ? { ...g, favorite: !g.favorite } : g,
+            ),
+          )
+        }
+      />
+    );
+  }
+  const library = (label: string) => (
+    <button
+      className="link"
+      onClick={() => {
+        go("Library");
+      }}
+    >
+      {label}
+      <ArrowRight />
+    </button>
+  );
+  return (
+    <div className="workspace">
+      {!collapsed && (
+        <Navigation
+          active={destination}
+          go={go}
+          close={() => setCollapsed(true)}
+        />
+      )}
+      <div className="flex-1 min-w-0">
+        <div className="toolbar">
+          {collapsed && (
+            <button
+              aria-label="Open sidebar"
+              onClick={() => setCollapsed(false)}
+            >
+              <PanelLeftOpen />
+            </button>
+          )}
+          <label>
+            <Search />
+            <input
+              ref={search}
+              type="search"
+              aria-label="Search guides and courses"
+              placeholder="Search guides and courses"
+              value={query}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  const command = commands.find(
+                    (c) => c.toLowerCase() === term,
+                  );
+                  if (command) {
+                    setQuery("");
+                    go(command);
+                    search.current?.blur();
+                  }
+                }
+              }}
+              onChange={(e) => {
+                if (["Trash", "Courses"].includes(section)) go("Library");
+                setQuery(e.target.value);
+              }}
+            />
+            <kbd>⌘ K</kbd>
+          </label>
+          <small>Sample workspace</small>
+        </div>
+        <main>
+          <OfflineNotice />
+          {term && (
+            <div className="flex gap-4 flex-wrap">
+              {commands
+                .filter((c) => c.toLowerCase().startsWith(term))
+                .map((c) => (
+                  <button
+                    key={c}
+                    className="link"
+                    onClick={() => {
+                      setQuery("");
+                      go(c);
+                    }}
+                  >
+                    {c}
+                  </button>
+                ))}
+            </div>
+          )}
+          {section === "Courses" ? (
+            <>
+              <h1>Courses</h1>
+              {courses.map((c) => (
+                <button
+                  className={c.color + " my-5"}
+                  key={c.code}
+                  onClick={() => go(c.code)}
+                >
+                  <span className="badge">{c.code}</span>
+                  {c.name}
+                </button>
+              ))}
+            </>
+          ) : section === "Trash" ? (
+            <>
+              <h1>Trash</h1>
+              <p>Trash is empty.</p>
+            </>
+          ) : (
+            <>
+              {home && !term && (
+                <>
+                  <h1>Good morning, Maya</h1>
+                  <p>Pick up where you left off.</p>
+                  <div className="heading">
+                    <h2>Continue studying</h2>
+                    {library("View library")}
+                  </div>
+                  <div className="cards">
+                    {guides.slice(0, 3).map((g) => item(g, true))}
+                  </div>
+                </>
+              )}
+              <div className="heading">
+                <h2>
+                  {term ? "Search results" : home ? "Study guides" : section}
+                </h2>
+                {home && !term && library("View all")}
+              </div>
+              <div className="tabs">
+                {tabs.map((t) => (
+                  <button
+                    key={t}
+                    aria-pressed={tab === t}
+                    onClick={() => {
+                      setTab(t);
+                      setDestination(section);
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+                <button
+                  className="ml-auto"
+                  aria-expanded={filters}
+                  onClick={() => setFilters(!filters)}
+                >
+                  <ListFilter />
+                  {course || "Filter"}
+                </button>
+              </div>
+              {filters && (
+                <select
+                  aria-label="Filter by course"
+                  value={course}
+                  onChange={(e) => setCourse(e.target.value)}
+                >
+                  <option value="">All courses</option>
+                  {courses.map((c) => (
+                    <option key={c.code}>{c.code}</option>
+                  ))}
+                </select>
+              )}
+              <span role="status" className="sr-only">
+                {visible.length} guides
+              </span>
+              {visible.length ? (
+                <ul className="rows">{visible.map((g) => item(g))}</ul>
+              ) : (
+                <div className="empty">
+                  <h3>No matching guides</h3>
+                  <button className="link" onClick={() => go(section)}>
+                    Reset filters
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+      <Dialog.Root open={!!modal} onOpenChange={() => setModal("")}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="overlay" />
+          <Dialog.Content className="modal" aria-describedby={undefined}>
+            <Dialog.Title>{modal}</Dialog.Title>
+            {modal === "Create study guide" && (
+              <p>
+                This sample workspace only includes fictional guides. Uploads
+                and guide creation are unavailable.
+              </p>
+            )}
+            {modal === "Sample account" && (
+              <p>
+                Maya Chen is a fictional student. Changes to sample guides reset
+                on reload.
+              </p>
+            )}
+            {modal === "Settings" && (
+              <label>
+                Theme{" "}
+                <select
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value)}
+                >
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="system">System</option>
+                </select>
+              </label>
+            )}
+            {modal === "Settings" && (
+              <button
+                className="link"
+                onClick={() => setModal("Keyboard shortcuts")}
+              >
+                Keyboard shortcuts
+              </button>
+            )}
+            {modal === "Keyboard shortcuts" && (
+              <div>
+                <p>⌘ / Ctrl + K — Search guides and commands</p>
+                <p>⌘ / Ctrl + / — Keyboard shortcuts</p>
+                <p>[ — Toggle sidebar</p>
+                <p>N — Create study guide</p>
+                <p>Esc — Dismiss</p>
+              </div>
+            )}
+            <Dialog.Close className="link">Close</Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      <Dialog.Root open={!!preview} onOpenChange={() => setPreview(undefined)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="overlay" />
+          <Dialog.Content className="modal">
+            <Dialog.Title>{preview?.title}</Dialog.Title>
+            <Dialog.Description>{preview?.excerpt}</Dialog.Description>
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </div>
+  );
+}

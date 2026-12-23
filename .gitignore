@@ -6,3 +6,9 @@ dist/
 __pycache__/
 .env*
 .DS_Store
+
+.next/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+/apps/web/AGENTS.md
