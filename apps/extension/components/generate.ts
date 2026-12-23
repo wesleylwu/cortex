@@ -4,11 +4,13 @@ import type { Result } from "../extraction/sources";
 import type { Guide, Section } from "./guide";
 
 export function inputs(results: Result[]) {
-  return results.flatMap(({ source, passages }) =>
+  return results.flatMap(({ source, passages }, documentIndex) =>
     passages.flatMap(({ location, text }, index) =>
       text.trim()
         ? [
             {
+              document: documentIndex + 1,
+              page: index + 1,
               key: source.key + ":" + index,
               title: source.title,
               location,
@@ -75,11 +77,11 @@ export async function createGuide(
   parts: Input[],
   settings: Settings,
   course: string,
-  ai: boolean,
+  mode: "offline" | "practice" | "pdf",
   signal: AbortSignal,
 ): Promise<Guide> {
   const id = crypto.randomUUID();
-  if (!ai)
+  if (mode === "offline")
     return {
       id,
       course,
@@ -87,17 +89,27 @@ export async function createGuide(
       title: parts[0].title + " · " + settings.template,
       sections: outline(parts, settings),
     };
+  const payload =
+    mode === "pdf"
+      ? {
+          pages: parts.map(({ document, page, text }) => ({
+            document,
+            page,
+            text,
+          })),
+          public_or_synthetic: true,
+          settings,
+          consent: true,
+        }
+      : { passages: parts.map((p) => p.key), settings, consent: true };
   let response: Response;
   try {
-    response = await fetch("http://127.0.0.1:8000/practice/generate", {
+    response = await fetch(`http://127.0.0.1:8000/${mode}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.any([signal, AbortSignal.timeout(75000)]),
-      body: JSON.stringify({
-        passages: parts.map((p) => p.key),
-        settings,
-        consent: true,
-      }),
+      body: JSON.stringify(payload),
+      redirect: "error",
     });
   } catch {
     throw Error(

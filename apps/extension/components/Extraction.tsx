@@ -15,12 +15,14 @@ export function Extraction({
   busy,
   settings,
   course,
+  pdfMode = false,
   practice = false,
 }: {
   list: Source[];
   busy: boolean;
   settings: Settings;
   course: string;
+  pdfMode?: boolean;
   practice?: boolean;
 }) {
   const [results, setResults] = useState<Result[]>([]);
@@ -143,6 +145,7 @@ export function Extraction({
           settings={settings}
           course={course}
           practice={practice}
+          pdfMode={pdfMode}
         />
       )}
     </section>

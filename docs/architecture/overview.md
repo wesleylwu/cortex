@@ -4,7 +4,7 @@ The monorepo contains a WXT Manifest V3 extension, one FastAPI service and share
 
 ## Current implementation
 
-The extension uses React, TypeScript and CSS. The Canvas content script and Chrome side panel exchange selections for the active tab. The practice page uses the same extraction and reader components. PDF.js runs locally in a bundled worker. Generated guides use Chrome session storage. FastAPI runs on loopback and serves a practice-only Gemini adapter. A fixture server substitutes generated responses for repeatable tests.
+The extension uses React, TypeScript and CSS. The Canvas content script and Chrome side panel exchange selections for the active tab. The practice page uses the same extraction and reader components. PDF.js runs locally in a bundled worker. Generated guides use Chrome session storage. FastAPI runs on loopback and serves Gemini requests for practice sources and approved PDF text. A fixture server substitutes generated responses for repeatable tests.
 
 ## Target architecture
 

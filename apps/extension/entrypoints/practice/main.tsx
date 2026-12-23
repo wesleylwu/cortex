@@ -10,6 +10,8 @@ import "./practice.css";
 
 import { GuideSettings } from "../../components/ResourceSelection";
 import { defaults } from "../../canvas/panel";
+const pdfMode = new URLSearchParams(location.search).has("pdf");
+if (pdfMode) document.title = "Cortex · Study PDFs";
 const notes = pageMaterials(
   "<h2>Photosynthesis</h2><p>Plants use light energy to build sugars from carbon dioxide and water.</p><p>Compare where the light reactions and the Calvin cycle occur.</p>",
   location.href,
@@ -50,8 +52,12 @@ async function fixture(
 function Practice({ samples }: { samples: Source[] }) {
   const [settings, setSettings] = useState(defaults());
   const [files, setFiles] = useState<Source[]>([]);
-  const [selected, setSelected] = useState(["notes", "reading", "slides"]);
-  const materials = [page, ...samples, restricted, ...files];
+  const [selected, setSelected] = useState<string[]>(
+    pdfMode ? [] : ["notes", "reading", "slides"],
+  );
+  const materials = pdfMode
+    ? files.map((file, i) => ({ ...file, title: i + 1 + " · " + file.title }))
+    : [page, ...samples, restricted, ...files];
   const list = materials.filter((item) => selected.includes(item.key));
   function toggle(key: string) {
     setSelected((old) =>
@@ -62,59 +68,75 @@ function Practice({ samples }: { samples: Source[] }) {
     <main>
       <header>
         <Brand />
-        <small>PRACTICE COURSE</small>
+        <small>{pdfMode ? "STUDY PDFS" : "PRACTICE COURSE"}</small>
       </header>
-      <section>
-        <small>BIOLOGY 101 · SAMPLE COURSE</small>
-        <h1>How plants capture energy</h1>
-        <p>
-          Choose materials, then extract their text below. The notes and PDFs
-          are fictional. No Canvas account or Google sign-in is needed.
-        </p>
-      </section>
-      <section>
-        <div className="row">
-          <h2>Materials</h2>
-          <button
-            onClick={() =>
-              setSelected(selected.length ? [] : materials.map((m) => m.key))
-            }
-          >
-            {selected.length ? "Clear all" : "Select all"}
-          </button>
-        </div>
-        {materials.map((item) => (
-          <div className="row material" key={item.key}>
-            <label>
-              <input
-                type="checkbox"
-                checked={selected.includes(item.key)}
-                onChange={() => toggle(item.key)}
-              />
-              {item.title}
-            </label>
-            {samples.includes(item) && (
-              <a href={item.href} target="_blank" rel="noopener">
-                Original ↗
-              </a>
-            )}
-            {files.includes(item) && (
-              <button
-                onClick={() => {
-                  setFiles(files.filter((f) => f !== item));
-                  setSelected(selected.filter((k) => k !== item.key));
-                }}
-              >
-                Remove
-              </button>
-            )}
+      {pdfMode ? (
+        <section>
+          <small>LOCAL EXTRACTION</small>
+          <h1>Study your PDFs</h1>
+          <p>
+            Choose one or more PDFs and preview the text before creating a
+            guide. Keep private coursework offline. Gemini is available only for
+            public or synthetic material.
+          </p>
+        </section>
+      ) : (
+        <section>
+          <small>BIOLOGY 101 · SAMPLE COURSE</small>
+          <h1>How plants capture energy</h1>
+          <p>
+            Choose materials, then extract their text below. The notes and PDFs
+            are fictional. No Canvas account or Google sign-in is needed.
+          </p>
+        </section>
+      )}
+      {!!materials.length && (
+        <section>
+          <div className="row">
+            <h2>Materials</h2>
+            <button
+              onClick={() =>
+                setSelected(selected.length ? [] : materials.map((m) => m.key))
+              }
+            >
+              {selected.length ? "Clear all" : "Select all"}
+            </button>
           </div>
-        ))}
-        <p>Select the restricted reading to simulate a failed download.</p>
-      </section>
+          {materials.map((item) => (
+            <div className="row material" key={item.key}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(item.key)}
+                  onChange={() => toggle(item.key)}
+                />
+                {item.title}
+              </label>
+              {samples.includes(item) && (
+                <a href={item.href} target="_blank" rel="noopener">
+                  Original ↗
+                </a>
+              )}
+              {files.some((f) => f.key === item.key) && (
+                <button
+                  onClick={() => {
+                    setFiles(files.filter((f) => f !== item));
+                    setSelected(selected.filter((k) => k !== item.key));
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
+          {!pdfMode && (
+            <p>Select the restricted reading to simulate a failed download.</p>
+          )}
+        </section>
+      )}
       <section>
         <label>
-          Try your own PDFs
+          {pdfMode ? "Choose PDFs" : "Try your own PDFs"}
           <input
             type="file"
             accept="application/pdf,.pdf"
@@ -136,14 +158,15 @@ function Practice({ samples }: { samples: Source[] }) {
             }}
           />
         </label>
-        <p>Files stay in this tab. Reload to reset the course.</p>
+        <p>PDF files stay in this tab. Reload to clear them.</p>
       </section>
       <GuideSettings settings={settings} onChange={setSettings} />
       <Extraction
         settings={settings}
-        course="BIOLOGY 101"
-        practice
-        key={JSON.stringify(selected)}
+        course={pdfMode ? "Uploaded PDFs" : "BIOLOGY 101"}
+        pdfMode={pdfMode}
+        practice={!pdfMode}
+        key={JSON.stringify(list.map((s) => [s.key, s.title]))}
         list={list}
         busy={false}
       />
@@ -151,13 +174,15 @@ function Practice({ samples }: { samples: Source[] }) {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-Promise.all([
-  fixture("reading", "Chloroplasts · 2-page PDF", "file"),
-  fixture("slides", "Photosynthesis · 3 slides", "slides"),
-])
-  .then((samples) => root.render(<Practice samples={samples} />))
-  .catch(() =>
-    root.render(
-      <p>Sample PDFs unavailable. Reload the extension and try again.</p>,
-    ),
-  );
+if (pdfMode) root.render(<Practice samples={[]} />);
+else
+  Promise.all([
+    fixture("reading", "Chloroplasts · 2-page PDF", "file"),
+    fixture("slides", "Photosynthesis · 3 slides", "slides"),
+  ])
+    .then((samples) => root.render(<Practice samples={samples} />))
+    .catch(() =>
+      root.render(
+        <p>Sample PDFs unavailable. Reload the extension and try again.</p>,
+      ),
+    );

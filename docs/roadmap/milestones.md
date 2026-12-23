@@ -2,9 +2,9 @@
 
 ## Current priority · December 22, 2026
 
-**Next — [Step 7, standalone PDF generation](https://github.com/wesleylwu/cortex/issues/15).** The quarter ended and course pages are unavailable. Build and test the guide workflow with synthetic PDFs so development can continue between terms. Keep Canvas as the primary integration. Revisit this sequencing decision when an authorized course is available for [live validation](https://github.com/wesleylwu/cortex/issues/16).
+**Implemented locally — [Step 7, standalone PDF generation](https://github.com/wesleylwu/cortex/issues/15).** The quarter ended and course pages are unavailable. We tested the guide workflow with synthetic PDFs so development can continue between terms. Keep Canvas as the primary integration. Revisit this sequencing decision when an authorized course is available for [live validation](https://github.com/wesleylwu/cortex/issues/16).
 
-The first Step 7 test uses two PDFs and a simulated provider. Verify that changing a passage changes the request, citations resolve to the correct document and page, and declining consent prevents transmission. Keep offline outlines available. Review privacy and provider terms before enabling real coursework.
+Step 7 tests use fictional PDFs and a simulated provider. They check that changing a passage changes the request, citations resolve to the correct document and page, and declining consent prevents transmission. Keep offline outlines available. Review privacy and provider terms before enabling real coursework.
 
 ## M1 — Generate and verify one guide
 

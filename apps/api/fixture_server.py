@@ -27,4 +27,4 @@ def respond(request, timeout):
 if __name__ == "__main__":
     main.urlopen = respond
     os.environ["GEMINI_API_KEY"] = "local-fixture"
-    uvicorn.run(main.app, host="127.0.0.1", port=8000)
+    uvicorn.run(main.app, host="127.0.0.1", port=18743)

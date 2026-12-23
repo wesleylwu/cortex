@@ -2,9 +2,9 @@
 
 Cortex is a Chrome extension for building cited study guides directly from Canvas Modules. Select lectures, readings and linked slides together, add study instructions and open the result in a full browser tab.
 
-**Status** — The extension includes UCR Canvas Modules selection, a Chrome side panel and a full-tab sample dashboard and reader. The panel has been tested on fictional courses. Local text extraction is available. Offline outlines and opt-in Gemini generation for the fictional practice course are available. Live UCR extraction validation and durable storage are pending. [Track implementation](https://github.com/wesleylwu/cortex/issues).
+**Status** — The extension includes UCR Canvas Modules selection, a Chrome side panel and a full-tab sample dashboard and reader. The panel has been tested on fictional courses. Local text extraction is available. Offline outlines and opt-in Gemini generation for the fictional practice course and public or synthetic PDFs are available. Live UCR extraction validation and durable storage are pending. [Track implementation](https://github.com/wesleylwu/cortex/issues).
 
-**Next milestone** — [Generate a cited guide from local PDFs](https://github.com/wesleylwu/cortex/issues/15). See the [implementation roadmap](docs/roadmap/milestones.md) for completed checks and deferred Canvas testing.
+**Step 7** — [Generate a cited guide from local PDFs](https://github.com/wesleylwu/cortex/issues/15). See the [implementation roadmap](docs/roadmap/milestones.md) for completed checks and deferred Canvas testing.
 
 ## Run the extension
 
@@ -46,7 +46,9 @@ Run `node apps/extension/tests/extraction.mjs` after building and installing the
 
 After extraction, choose **Create offline outline** to collect source excerpts in the reader. It uses the selected depth, instruction keywords and practice question toggle. This deterministic preview does not use AI. Generated guides stay in Chrome session storage until the browser session ends. Changing tabs clears the preview in the panel but preserves any opened guide.
 
-For a Gemini practice guide, use a free-tier [Google AI Studio key](https://aistudio.google.com/apikey) and check the project's billing settings. An API key from a paid project may incur charges. With uv installed, run the following from the repository root.
+Open **Study PDFs** in the popup, select one or more PDFs and choose **Extract content**. For private coursework, stay offline. To try Gemini with public or synthetic material, start the API below, select Gemini and review the extracted pages and instructions. Uncheck pages to stay within 30 pages and 60,000 characters. Accept any omissions and confirm sharing before generating. Only selected text, document and page numbers, settings and instructions leave Chrome. Click a citation in the reader to check its file, page and quote.
+
+For a Gemini guide, use a free-tier [Google AI Studio key](https://aistudio.google.com/apikey) and check the project's billing settings. An API key from a paid project may incur charges. With uv installed, run the following from the repository root.
 
 ```sh
 uv run --directory apps/api python serve.py
@@ -56,7 +58,7 @@ The equivalent pnpm command is `pnpm gemini`. Enter the key at the hidden prompt
 
 In **Practice course**, leave the three bundled sources selected, enter non-sensitive instructions, extract content, choose **Gemini** and confirm. The Chrome extension submits passage IDs and settings to 127.0.0.1:8000. The API sends only the corresponding fictional passages, settings and instructions to Google. Free-tier inputs and outputs may be reviewed or used for product improvement. The API rejects unknown IDs. Quoted evidence must match the requested passages and the browser checks the extracted text. This does not establish that every interpretation is correct.
 
-For provider-free tests, run `uv run --directory apps/api python -m unittest`. To test the browser and API integration, start `uv run --directory apps/api python fixture_server.py` **instead of** the live API and run `node apps/extension/tests/generation.mjs` in a second terminal. It uses a simulated Gemini response.
+For provider-free tests, run `uv run --directory apps/api python -m unittest`. To test the browser and API integration, start `uv run --directory apps/api python fixture_server.py` on port 18743 and run `node apps/extension/tests/generation.mjs` in a second terminal. It uses a simulated Gemini response.
 
 ## Run the prototype
 

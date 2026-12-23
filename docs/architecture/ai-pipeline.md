@@ -8,7 +8,7 @@
 4. The API validates the returned JSON, indexes, quoted excerpts and passage coverage. The extension checks the quotes against extracted text and assigns original page or slide locations. A matching quotation alone cannot establish whether the claim follows from it.
 5. The reader opens the generated guide in a full tab. A session ends when Chrome closes. Canceling the browser request may leave provider processing in progress.
 
-See [Step 7](../roadmap/milestones.md) for the planned transition from practice IDs to extracted PDF passages.
+In **Study PDFs**, the extension instead posts confirmed public or synthetic page text and settings to `/pdf/generate`. Each page has a document number and page number so duplicate filenames remain distinct. Requests are limited to 30 pages and 60,000 characters. The same validation and reader apply.
 
 ## Planned production pipeline
 

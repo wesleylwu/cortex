@@ -41,3 +41,27 @@ input::file-selector-button {
     border: 0;
   }
 }
+.pdf-review {
+  margin-top: 12px;
+  max-height: 380px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.pdf-review > div {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.generation details {
+  margin-top: 10px;
+}
+.generation pre {
+  white-space: pre-wrap;
+  max-height: 210px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font: 13px/1.5 system-ui;
+}
+.material label {
+  min-width: 0;
+}

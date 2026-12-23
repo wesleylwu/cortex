@@ -4,7 +4,7 @@
 
 Use mock responses by default. Send only public or synthetic materials to unpaid Gemini during testing. Test real UCR access separately without transmitting private course content to the unpaid provider. Keep provider keys server-side. Local authentication bypass is confined to isolated development with fictional data and disabled for distributed builds.
 
-The current extension processes Canvas and uploaded documents locally. Guides, including quoted text, can remain in extension session storage until Chrome closes. Only the bundled practice flow offers Gemini. Its confirmation covers the fictional passages and user-entered settings and instructions. Keep instructions free of personal or private material. The loopback server checks the extension origin and consent but has no hosted account system.
+The current extension processes Canvas and uploaded documents locally. Guides, including quoted text, can remain in extension session storage until Chrome closes. Gemini is available for bundled practice passages and separately for reviewed public or synthetic PDF text. Students classify the content themselves. The PDF route receives selected text, document and page numbers, settings and instructions after confirmation. File metadata stays local. Check page text for identifying information. Keep instructions free of personal or private material. The loopback server checks the extension origin and consent but has no hosted account system.
 
 ## Planned student access
 

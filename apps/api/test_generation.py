@@ -61,3 +61,54 @@ class Generation(unittest.TestCase):
             with patch.object(main,"generate") as provider, self.assertRaises(HTTPException):
                 main.practice(data, request)
             provider.assert_not_called()
+
+    def test_invalid_citation_index(self):
+        self.section["evidence"][0]["passage"] = 8
+        with self.assertRaises(HTTPException):
+            self.run_model(["notes:0"])
+
+
+class PdfGeneration(unittest.TestCase):
+    def setUp(self):
+        from starlette.requests import Request
+        self.request = Request({"type": "http", "headers": [(b"origin", b"chrome-extension://" + b"a" * 32)]})
+        self.data = main.PdfRequest(
+            consent=True, public_or_synthetic=True,
+            pages=[main.PdfPage(document=1, page=2, text="Synthetic passage A"),
+                   main.PdfPage(document=2, page=2, text="Synthetic passage B")],
+            settings=main.Settings(template="Custom", instructions="Compare the examples",
+                depth="Standard", order="Topic", include=[], supplemental=False),
+        )
+
+    def test_passage_changes_reach_provider(self):
+        with patch.object(main, "generate") as provider:
+            main.pdf_guide(self.data, self.request)
+            texts, settings, positions = provider.call_args.args
+            self.assertEqual(texts, ["Synthetic passage A", "Synthetic passage B"])
+            self.assertEqual(positions, [{"document": 1, "page": 2}, {"document": 2, "page": 2}])
+            self.assertEqual(settings.instructions, "Compare the examples")
+            self.data.pages[1].text = "Revised example"
+            main.pdf_guide(self.data, self.request)
+            self.assertEqual(provider.call_args.args[0][1], "Revised example")
+
+    def test_refusal_before_provider(self):
+        for changes in [
+            {"consent": False}, {"public_or_synthetic": False},
+            {"pages": self.data.pages * 2},
+            {"pages": [main.PdfPage(document=i, page=1, text="x"*31000) for i in (1, 2)]},
+        ]:
+            with self.subTest(case=list(changes)), patch.object(main, "generate") as provider:
+                with self.assertRaises(HTTPException):
+                    main.pdf_guide(self.data.model_copy(update=changes), self.request)
+                provider.assert_not_called()
+
+    def test_reject_file_metadata(self):
+        with self.assertRaises(ValueError):
+            main.PdfPage(document=1, page=1, text="Synthetic passage", filename="private.pdf")
+
+    def test_network_error(self):
+        with patch.dict(os.environ, GEMINI_API_KEY="fixture"), patch.object(
+            main, "urlopen", side_effect=TimeoutError()
+        ), self.assertRaises(HTTPException) as exc:
+            main.pdf_guide(self.data, self.request)
+        self.assertEqual(exc.exception.status_code, 502)
