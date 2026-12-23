@@ -30,14 +30,20 @@ export const commands = [
   "Settings",
   "Create study guide",
   "Keyboard shortcuts",
-];
+] as const;
+export type Destination = (typeof commands)[number] | "Sample account";
+
 export function Navigation({
   active,
   go,
   close,
+  toggleRef,
+  chooseCourse,
 }: {
   active: string;
-  go: (name: string) => void;
+  toggleRef: React.Ref<HTMLButtonElement>;
+  chooseCourse: (code: string) => void;
+  go: (name: Destination) => void;
   close: () => void;
 }) {
   return (
@@ -46,6 +52,7 @@ export function Navigation({
         <img width="32" height="32" src="/icon.svg" alt="" />
         cortex
         <button
+          ref={toggleRef}
           aria-label="Collapse sidebar"
           className="ml-auto"
           onClick={close}
@@ -57,16 +64,19 @@ export function Navigation({
         <Plus />
         Create study guide
       </Button>
-      {Object.entries(links).map(([name, Icon]) => (
-        <button
-          key={name}
-          aria-current={active === name ? "page" : undefined}
-          onClick={() => go(name)}
-        >
-          <Icon />
-          {name}
-        </button>
-      ))}
+      {(Object.keys(links) as Array<keyof typeof links>).map((name) => {
+        const Icon = links[name];
+        return (
+          <button
+            key={name}
+            aria-current={active === name ? "page" : undefined}
+            onClick={() => go(name)}
+          >
+            <Icon />
+            {name}
+          </button>
+        );
+      })}
       <hr />
       <small>My courses</small>
       {courses.map((c) => (
@@ -74,7 +84,7 @@ export function Navigation({
           className={c.color}
           key={c.code}
           aria-current={active === c.code ? "page" : undefined}
-          onClick={() => go(c.code)}
+          onClick={() => chooseCourse(c.code)}
         >
           <i />
           {c.code}

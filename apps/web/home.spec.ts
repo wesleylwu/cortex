@@ -57,11 +57,31 @@ test("keyboard commands respect typing, focus and navigation", async ({
   await expect(page.getByRole("listitem")).toHaveCount(7);
   await nav.getByText("CS 141").click();
   await expect(page.getByRole("listitem")).toHaveCount(2);
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "CS 141", exact: true })
+    .click();
+  await page.getByLabel("Filter by course").selectOption("BIOL 005A");
+  await expect(nav.getByText("BIOL 005A")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await page.keyboard.press("[");
+  await expect(
+    page.getByRole("button", { name: "Open sidebar" }),
+  ).toBeFocused();
   await expect(nav).toBeHidden();
   await page.keyboard.press("Control+k");
   await expect(search).toBeFocused();
-  await expect(search).toHaveCSS("outline-style", "solid");
+  const focus = await search.evaluate((input) => {
+    const style = getComputedStyle(input);
+    return (
+      parseFloat(style.outlineWidth) > 0 &&
+      style.outlineColor !== "rgba(0, 0, 0, 0)" &&
+      style.outlineColor !== getComputedStyle(document.body).backgroundColor
+    );
+  });
+  expect(focus).toBe(true);
   await page.keyboard.type("n[");
   await expect(search).toHaveValue("n[");
   await expect(nav).toBeHidden();
@@ -80,34 +100,45 @@ test("keyboard commands respect typing, focus and navigation", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("phone navigation, reduced motion and theme selection", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  const body = page.locator("body");
-  await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(page.getByRole("navigation")).toBeHidden();
-  expect(await body.evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375);
-  const cards = page.getByRole("article");
-  expect((await cards.nth(1).boundingBox())!.y).toBeGreaterThan(
-    (await cards.first().boundingBox())!.y,
-  );
-  const open = page.getByRole("button", { name: "Open sidebar" });
-  await expect(open).toHaveCSS("transition-duration", "0s");
-  await open.click();
-  await page.getByText("Settings", { exact: true }).click();
-  const theme = page.getByLabel("Theme");
-  await theme.selectOption("system");
-  await expect(body).toHaveCSS("color-scheme", "dark");
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect(body).toHaveCSS("color-scheme", "light");
-  await theme.selectOption("dark");
-  await expect(body).toHaveCSS("color-scheme", "dark");
-  await theme.selectOption("light");
-  await expect(body).toHaveCSS("color-scheme", "light");
-});
+test.describe("On a phone", () => {
+  test.use({
+    viewport: { width: 375, height: 812 },
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+  });
+  test("phone navigation, reduced motion and theme selection", async ({
+    page,
+  }) => {
+    const body = page.locator("body");
+    await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(page.getByRole("navigation")).toBeHidden();
+    expect(await body.evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375);
+    const cards = page.getByRole("article");
+    expect((await cards.nth(1).boundingBox())!.y).toBeGreaterThan(
+      (await cards.first().boundingBox())!.y,
+    );
+    const open = page.getByRole("button", { name: "Open sidebar" });
+    await expect(open).toHaveCSS("transition-duration", "0s");
+    await open.click();
+    await page.getByText("Settings", { exact: true }).click();
+    const theme = page.getByLabel("Theme");
+    await theme.selectOption("system");
+    await expect(body).toHaveCSS("color-scheme", "dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(body).toHaveCSS("color-scheme", "light");
+    await theme.selectOption("dark");
+    await expect(body).toHaveCSS("color-scheme", "dark");
+    await theme.selectOption("light");
+    await expect(body).toHaveCSS("color-scheme", "light");
+  });
 
+  test.describe("before hydration", () => {
+    test.use({ javaScriptEnabled: false });
+    test("Home is visible", async ({ page }) => {
+      await expect(page.getByText("Continue studying")).toBeVisible();
+    });
+  });
+});
 test("sample guides remain usable when connectivity drops", async ({
   page,
   context,

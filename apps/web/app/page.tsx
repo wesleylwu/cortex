@@ -1,6 +1,6 @@
 "use client";
-import { OfflineNotice } from "./status";
-import { Navigation, commands } from "./navigation";
+import { EmptyFolder, OfflineNotice } from "./status";
+import { Navigation, commands, type Destination } from "./navigation";
 import { PanelLeftOpen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ListFilter, Search } from "lucide-react";
@@ -8,6 +8,7 @@ import { Dialog } from "radix-ui";
 import { courses, samples, type Guide } from "./samples";
 import { GuideItem } from "./guides";
 
+const phone = () => window.matchMedia("(max-width: 760px)");
 const tabs = ["Recent", "In progress", "Favorites"];
 export default function Home() {
   const [guides, setGuides] = useState(samples);
@@ -15,10 +16,18 @@ export default function Home() {
   const [course, setCourse] = useState("");
   const [tab, setTab] = useState("Recent");
   const [filters, setFilters] = useState(false);
-  const [destination, setDestination] = useState("Home");
-  const [section, setSection] = useState("Home");
+  const [destination, setDestination] = useState<Destination>("Home");
+  const [section, setSection] = useState<Destination>("Home");
   const [preview, setPreview] = useState<Guide>();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  function toggleSidebar() {
+    setCollapsed((v) => !v);
+    requestAnimationFrame(() => toggleRef.current?.focus());
+  }
+  function closeOnPhone() {
+    if (phone().matches) setCollapsed(true);
+  }
   const [modal, setModal] = useState("");
   const [theme, setTheme] = useState("light");
   useEffect(() => {
@@ -46,8 +55,12 @@ export default function Home() {
     setTab("Recent");
     setFilters(false);
   }
-  function go(name: string) {
-    if (window.matchMedia("(max-width: 760px)").matches) setCollapsed(true);
+  function chooseCourse(code: string) {
+    go("Library");
+    setCourse(code);
+  }
+  function go(name: Destination) {
+    closeOnPhone();
     if (
       [
         "Settings",
@@ -61,16 +74,13 @@ export default function Home() {
     }
     reset();
     setDestination(name);
-    if (courses.some((c) => c.code === name)) {
-      setCourse(name);
-      setSection("Library");
-    } else if (tabs.includes(name)) {
+    if (tabs.includes(name)) {
       setTab(name);
       setSection("Library");
     } else setSection(name);
   }
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 760px)");
+    const media = phone();
     const resize = () => setCollapsed(media.matches);
     resize();
     media.addEventListener("change", resize);
@@ -83,8 +93,7 @@ export default function Home() {
       if (e.metaKey || e.ctrlKey) {
         if (k === "k") {
           e.preventDefault();
-          if (window.matchMedia("(max-width: 760px)").matches)
-            setCollapsed(true);
+          closeOnPhone();
           requestAnimationFrame(() => {
             search.current?.focus();
             search.current?.select();
@@ -100,7 +109,7 @@ export default function Home() {
         setQuery("");
         search.current?.blur();
         setFilters(false);
-        if (window.matchMedia("(max-width: 760px)").matches) setCollapsed(true);
+        closeOnPhone();
         return;
       }
       if (
@@ -110,7 +119,7 @@ export default function Home() {
       )
         return;
       if (e.repeat) return;
-      if (k === "[") setCollapsed((v) => !v);
+      if (k === "[") toggleSidebar();
       if (k === "n") setModal("Create study guide");
     }
     window.addEventListener("keydown", key);
@@ -145,12 +154,14 @@ export default function Home() {
     </button>
   );
   return (
-    <div className="workspace">
+    <div className="workspace" data-expanded={collapsed === false}>
       {!collapsed && (
         <Navigation
-          active={destination}
+          active={section === "Library" && course ? course : destination}
+          toggleRef={toggleRef}
+          chooseCourse={chooseCourse}
           go={go}
-          close={() => setCollapsed(true)}
+          close={toggleSidebar}
         />
       )}
       <div className="flex-1 min-w-0">
@@ -158,7 +169,8 @@ export default function Home() {
           {collapsed && (
             <button
               aria-label="Open sidebar"
-              onClick={() => setCollapsed(false)}
+              ref={toggleRef}
+              onClick={toggleSidebar}
             >
               <PanelLeftOpen />
             </button>
@@ -219,7 +231,7 @@ export default function Home() {
                 <button
                   className={c.color + " my-5"}
                   key={c.code}
-                  onClick={() => go(c.code)}
+                  onClick={() => chooseCourse(c.code)}
                 >
                   <span className="badge">{c.code}</span>
                   {c.name}
@@ -229,7 +241,10 @@ export default function Home() {
           ) : section === "Trash" ? (
             <>
               <h1>Trash</h1>
-              <p>Trash is empty.</p>
+              <div className="empty">
+                <EmptyFolder />
+                <p>Trash is empty.</p>
+              </div>
             </>
           ) : (
             <>
@@ -293,6 +308,7 @@ export default function Home() {
                 <ul className="rows">{visible.map((g) => item(g))}</ul>
               ) : (
                 <div className="empty">
+                  <EmptyFolder />
                   <h3>No matching guides</h3>
                   <button className="link" onClick={() => go(section)}>
                     Reset filters

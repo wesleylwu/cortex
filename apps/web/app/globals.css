@@ -427,7 +427,10 @@ article header button:hover {
   nav {
     width: 100%;
   }
-  nav + .flex-1 {
+  .workspace[data-expanded="false"] nav {
+    display: none;
+  }
+  .workspace[data-expanded="true"] nav + .flex-1 {
     display: none;
   }
   .toolbar {
