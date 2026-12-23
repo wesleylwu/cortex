@@ -1,8 +1,10 @@
 # Cortex
 
-Cortex is a planned Chrome extension for building cited study guides directly from Canvas Modules. Select lectures, readings and linked slides together, add study instructions and open the result in a full browser tab.
+Cortex is a Chrome extension for building cited study guides directly from Canvas Modules. Select lectures, readings and linked slides together, add study instructions and open the result in a full browser tab.
 
-**Status** — The extension includes UCR Canvas Modules selection, a Chrome side panel and a full-tab sample dashboard and reader. The panel has been tested on fictional courses. Live panel validation, extraction, persistent storage and AI generation are pending. [Track implementation](https://github.com/wesleylwu/cortex/issues).
+**Status** — The extension includes UCR Canvas Modules selection, a Chrome side panel and a full-tab sample dashboard and reader. The panel has been tested on fictional courses. Local text extraction is available. Offline outlines and opt-in Gemini generation for the fictional practice course are available. Live UCR extraction validation and durable storage are pending. [Track implementation](https://github.com/wesleylwu/cortex/issues).
+
+**Next milestone** — [Generate a cited guide from local PDFs](https://github.com/wesleylwu/cortex/issues/15). See the [implementation roadmap](docs/roadmap/milestones.md) for completed checks and deferred Canvas testing.
 
 ## Run the extension
 
@@ -10,19 +12,51 @@ Cortex is a planned Chrome extension for building cited study guides directly fr
 2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select `apps/extension/.output/chrome-mv3`.
 3. Click Cortex in the extensions menu and choose **Open dashboard**. Select **Explore sample guides** to try search, favorites, reading and citations. The example library uses fictional data and resets on reload.
 
+## Try extraction without a Canvas account
+
+Reload Cortex at `chrome://extensions`, open its popup and choose **Practice course**. Click **Extract content** with the default selections. Expect three readable sources, including page 2 of the reading and slide 3 of the deck. The restricted reading simulates an access failure. Choose **Clear all** and select a local PDF to test your own material.
+
+The practice course runs offline using the extension's text extractor. It does not test live authentication, Canvas markup or Google permissions. Run `node apps/extension/tests/practice.mjs` after building and installing the test browser to check the offline flow.
+
 ## Try selection on UCR Canvas
 
 After rebuilding, reload Cortex in `chrome://extensions` and refresh the course Modules page on `elearn.ucr.edu`. Choose **Study with Cortex**. Check an item, verify the mixed state of its module, then try the module checkbox and **Select all loaded**. Expand modules if their items have not loaded. Verify normal links still work after **Exit study mode**.
 
-Selections stay in memory while the page is open. **Clear** or a refresh resets them. This build focuses on Canvas pages, files and inline materials. It identifies embedded Google Slides and Docs from the Canvas page markup without opening a tab or reading the presentation contents. External launches and standalone off-site links are out of scope. When an item's type is only available from Canvas metadata, Cortex can exclude it after selection.
+Selections stay in memory while the page is open. **Clear** or a refresh resets them. This build focuses on Canvas pages, files and inline materials. It identifies embedded Google Slides and Docs from the Canvas page markup without opening a tab. Downloads start only after you choose extraction. External launches and standalone off-site links are out of scope. When an item's type is only available from Canvas metadata, Cortex can exclude it after selection.
 
 ## Side panel
 
 Choose **Study with Cortex** on Modules to open the Chrome side panel. Use **Open panel** to reopen it without leaving selection mode. Select resources in Canvas, review embedded materials and remove items or clear the selection from the panel.
 
-Choose a template, add study instructions and expand **Guide settings** to adjust detail, order, included sections and supplemental explanations. Selections and settings live in memory on the originating Modules tab. Closing the panel preserves them. Reloading or closing that tab resets them. No data is sent to AI and generation is disabled.
+Choose a template, add study instructions and expand **Guide settings** to adjust detail, order, included sections and supplemental explanations. Selections and settings live in memory on the originating Modules tab. Closing the panel preserves them. Reloading or closing that tab resets them. Canvas and local PDFs support offline outlines only. No course content goes to Gemini.
 
 To test the packaged panel with fictional courses, install Playwright Chromium via `pnpm --dir apps/extension exec playwright install chromium --no-shell` and run `node apps/extension/tests/sidepanel.mjs` after building.
+
+## Preview extracted text
+
+Select resources, then choose **Extract content** in the side panel. Expand each result to check the text and its page or slide numbers. A source marked **Needs attention** remains visible even if other sources succeeded. Changing the selection clears the preview. The panel holds preview results in memory only.
+
+Cortex reads Canvas page text from the selected page body and downloads selected PDFs through your UCR session. Chrome may request optional site access for Canvas file hosting and, for included Google embeds, Google Docs and its download hosts. Embedded Slides and Docs use their PDF export when available. No external launch tabs, AI credentials or API server are needed.
+
+Each download is limited to 50 MB and 45 seconds. Text extraction uses a bundled PDF.js worker. Image-only scans, diagrams, locked downloads and published-only embeds may need a readable PDF copy. Text order can differ on multi-column pages. Check the source before relying on the preview.
+
+Run `node apps/extension/tests/extraction.mjs` after building and installing the test browser. The test uses a temporary copy of the extension with optional permissions pre-granted and local fixtures for Canvas and Google downloads.
+
+## Generate a guide
+
+After extraction, choose **Create offline outline** to collect source excerpts in the reader. It uses the selected depth, instruction keywords and practice question toggle. This deterministic preview does not use AI. Generated guides stay in Chrome session storage until the browser session ends. Changing tabs clears the preview in the panel but preserves any opened guide.
+
+For a Gemini practice guide, use a free-tier [Google AI Studio key](https://aistudio.google.com/apikey) and check the project's billing settings. An API key from a paid project may incur charges. With uv installed, run the following from the repository root.
+
+```sh
+uv run --directory apps/api python serve.py
+```
+
+The equivalent pnpm command is `pnpm gemini`. Enter the key at the hidden prompt or set GEMINI_API_KEY for the API process. Keep the terminal running. The key stays on the server. Set GEMINI_MODEL to change the default gemini-3.5-flash-lite model. Stop the server with Ctrl+C.
+
+In **Practice course**, leave the three bundled sources selected, enter non-sensitive instructions, extract content, choose **Gemini** and confirm. The Chrome extension submits passage IDs and settings to 127.0.0.1:8000. The API sends only the corresponding fictional passages, settings and instructions to Google. Free-tier inputs and outputs may be reviewed or used for product improvement. The API rejects unknown IDs. Quoted evidence must match the requested passages and the browser checks the extracted text. This does not establish that every interpretation is correct.
+
+For provider-free tests, run `uv run --directory apps/api python -m unittest`. To test the browser and API integration, start `uv run --directory apps/api python fixture_server.py` **instead of** the live API and run `node apps/extension/tests/generation.mjs` in a second terminal. It uses a simulated Gemini response.
 
 ## Run the prototype
 

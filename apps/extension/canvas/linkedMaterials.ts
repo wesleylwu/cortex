@@ -28,6 +28,7 @@ export function linkedMaterials(
     item: Resource,
     links: Destination[],
     reason: string,
+    content?: { fileId?: string; text?: string; images?: number },
   ) {
     row.replaceChildren();
     const title = document.createElement("strong");
@@ -46,9 +47,13 @@ export function linkedMaterials(
     if (reason) row.append(reason);
     row.hidden = !links.length && !reason;
     materials.set(item.key, {
+      href: item.url,
       id: item.key,
       title: item.title,
       checking: false,
+      fileId: content?.fileId,
+      text: content?.text,
+      images: content?.images,
       issue: reason || undefined,
       children: links.map(({ key, label }) => ({
         key,
@@ -82,8 +87,10 @@ export function linkedMaterials(
       if (materials.has(item.key)) continue;
       const checking = !new URL(item.url).pathname.includes("/files/");
       materials.set(item.key, {
+        href: item.url,
         id: item.key,
         title: item.title,
+        fileId: new URL(item.url).pathname.match(/\/files\/(\d+)/)?.[1],
         checking,
         children: [],
       });
@@ -103,7 +110,7 @@ export function linkedMaterials(
           );
           if (abort.signal.aborted) return;
           if (results === null) skip(item.key);
-          else render(row, item, results, "");
+          else render(row, item, results.links, "", results);
         } catch {
           if (!abort.signal.aborted)
             render(row, item, [], "Could not check embedded materials.");

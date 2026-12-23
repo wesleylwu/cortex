@@ -6,6 +6,7 @@
     "prototype": "pnpm --dir apps/extension exec vite prototype --host 127.0.0.1",
     "build": "pnpm --dir apps/extension exec wxt build",
     "check": "pnpm --dir apps/extension exec tsc --noEmit",
+    "gemini": "uv run --directory apps/api python serve.py",
     "api": "uv run --directory apps/api uvicorn main:app"
   }
 }

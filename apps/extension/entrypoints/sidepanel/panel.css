@@ -212,3 +212,55 @@ p {
     --border: #494047;
   }
 }
+.extraction {
+  overflow-wrap: anywhere;
+}
+.extract {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 14px;
+  border-radius: 11px;
+  background: #b83e40;
+  color: white;
+  padding: 12px;
+}
+.extract:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.source {
+  background: var(--paper);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-top: 12px;
+  padding: 12px;
+}
+.source div {
+  margin: 12px 0;
+}
+.source pre {
+  white-space: pre-wrap;
+  font:
+    13px/1.6 "Inter Variable",
+    system-ui,
+    sans-serif;
+  max-height: 240px;
+  overflow: auto;
+}
+.source .warning {
+  color: var(--red);
+}
+.generation {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+  margin-top: 24px;
+}
+.generation [role="alert"] {
+  color: var(--red);
+  background: var(--blush);
+  padding: 12px;
+  border-radius: 10px;
+}

@@ -1,5 +1,11 @@
 # User flows
 
+## Available between quarters
+
+Choose **Practice course** in the popup. For a private PDF, clear the samples, select local files, extract and inspect the text, then create an offline outline. For a Gemini test, select only bundled materials and start the local API. Review the disclosure and confirm before generating. Click a numbered citation to inspect its source and excerpt.
+
+See the [run instructions](../../README.md) and [current roadmap](../roadmap/milestones.md). The following flows describe the full product target.
+
 ## From Modules to a guide
 
 1. Open a UCR Modules page and choose **Study with Cortex**. Select a PDF and a Canvas page from different modules.

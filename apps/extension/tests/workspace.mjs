@@ -19,7 +19,7 @@ try {
   await popup.goto("https://cortex.test/popup.html");
   const [page] = await Promise.all([
     context.waitForEvent("page"),
-    popup.getByRole("link").click(),
+    popup.getByRole("link", { name: /Open dashboard/ }).click(),
   ]);
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();

@@ -1,10 +1,16 @@
 # AI pipeline
 
-## Development order
+## Current behavior
 
-Use deterministic fixtures for interface development. Add a Gemini free-tier adapter for public or synthetic test content. Keep provider choice configurable behind the same backend interface. Evaluate OpenAI and other providers on identical fixtures before a long-term commitment. Keep initial development within a zero-dollar budget.
+1. The extension collects Canvas page text and supported embedded document references. Local PDFs use the same PDF.js parser as downloaded files. The side panel previews page or slide text, flags missing text and asks before continuing with partial coverage.
+2. Offline outlines select passages in source order using depth and instruction keywords. This path runs in Chrome for practice, local and Canvas sources.
+3. The optional Gemini path accepts the bundled practice sources. After confirmation, the extension posts passage IDs and settings to `/practice/generate`. FastAPI resolves the IDs to fixed fictional passages and sends those passages and instructions to Gemini. The server keeps the key. The fixture provider exercises the same path without a live request.
+4. The API validates the returned JSON, indexes, quoted excerpts and passage coverage. The extension checks the quotes against extracted text and assigns original page or slide locations. A matching quotation alone cannot establish whether the claim follows from it.
+5. The reader opens the generated guide in a full tab. A session ends when Chrome closes. Canceling the browser request may leave provider processing in progress.
 
-## Generation
+See [Step 7](../roadmap/milestones.md) for the planned transition from practice IDs to extracted PDF passages.
+
+## Planned production pipeline
 
 1. Freeze the selection, settings and instructions for this job. Report duplicate, missing and unreadable items. Require explicit acceptance of partial coverage.
 2. Estimate usage and time for large jobs. Check allowances and the global budget. If limited, show the reset time and let the student reduce the request.

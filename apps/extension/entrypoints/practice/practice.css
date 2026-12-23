@@ -1,0 +1,43 @@
+main {
+  max-width: 700px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  margin: 4vh auto;
+}
+h1 {
+  font-size: 28px;
+  letter-spacing: -0.04em;
+}
+.material {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.material label {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.material a {
+  flex: none;
+}
+input[type="file"] {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+}
+input::file-selector-button {
+  background: var(--blush);
+  color: var(--red);
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+@media (max-width: 720px) {
+  main {
+    margin: 0;
+    border: 0;
+  }
+}

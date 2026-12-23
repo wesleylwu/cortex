@@ -130,6 +130,9 @@ export function Dashboard(p: Props) {
               New guide
             </button>
           )}
+          {!p.sample && p.guides.length > 0 && (
+            <button onClick={p.onSample}>Explore sample guides</button>
+          )}
           {p.sample && (
             <button onClick={p.onSample}>Exit sample library</button>
           )}

@@ -43,7 +43,8 @@ export function Reader({ guide, understood, onToggle, onBack, sample }: Props) {
         )}
         <main>
           <small>
-            {guide.course} / {sample ? "SAMPLE GUIDE" : "STUDY GUIDE"}
+            {guide.course} /{" "}
+            {sample ? "SAMPLE GUIDE" : (guide.mode ?? "STUDY GUIDE")}
           </small>
           <h1>{guide.title}</h1>
           {guide.sections.map((s) => (
@@ -64,6 +65,13 @@ export function Reader({ guide, understood, onToggle, onBack, sample }: Props) {
                   </button>
                 ))}
               </p>
+              {s.supplement && (
+                <blockquote>
+                  <b>Additional AI explanation</b>
+                  <br />
+                  {s.supplement}
+                </blockquote>
+              )}
               {s.takeaway && (
                 <blockquote>
                   <b>Key takeaway</b>

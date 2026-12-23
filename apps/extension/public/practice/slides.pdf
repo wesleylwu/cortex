@@ -1,0 +1,64 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 3 /Kids [4 0 R 6 0 R 8 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 720 405] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 316 >>
+stream
+0.99 0.98 0.97 rg 0 0 720 405 re f
+BT /F1 14 Tf 0.65 0.18 0.2 rg 48 346 Td (CORTEX    /    BIOLOGY 101                                     1 of 3) Tj
+/F1 28 Tf 0.15 0.14 0.16 rg 0 -70 Td (Light reactions) Tj
+/F1 18 Tf 0 -44 Td (Chlorophyll absorbs light energy.) Tj
+0 -44 Td (Water splitting releases oxygen.) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 720 405] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 285 >>
+stream
+0.99 0.98 0.97 rg 0 0 720 405 re f
+BT /F1 14 Tf 0.65 0.18 0.2 rg 48 346 Td (CORTEX    /    BIOLOGY 101                                     2 of 3) Tj
+/F1 28 Tf 0.15 0.14 0.16 rg 0 -70 Td (Chemical energy) Tj
+/F1 18 Tf 0 -44 Td (ATP and NADPH carry energy into the Calvin cycle.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 720 405] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 300 >>
+stream
+0.99 0.98 0.97 rg 0 0 720 405 re f
+BT /F1 14 Tf 0.65 0.18 0.2 rg 48 346 Td (CORTEX    /    BIOLOGY 101                                     3 of 3) Tj
+/F1 28 Tf 0.15 0.14 0.16 rg 0 -70 Td (Carbon fixation) Tj
+/F1 18 Tf 0 -44 Td (Rubisco helps incorporate carbon dioxide into organic molecules.) Tj ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000323 00000 n 
+0000000689 00000 n 
+0000000815 00000 n 
+0000001150 00000 n 
+0000001276 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+1626
+%%EOF

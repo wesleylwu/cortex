@@ -4,14 +4,24 @@ export interface Destination {
   label: string;
 }
 
-function embeddedMaterials(html: string, base: string, course: string) {
+export function pageMaterials(
+  html: string,
+  base: string,
+  course: string,
+  fullPage = false,
+) {
   // Template content stays inert. Never load frames or execute page scripts.
   const template = document.createElement("template");
   template.innerHTML = html;
-  const root =
-    template.content.querySelector(
-      ".show-content,.user_content,#content,main",
-    ) ?? template.content;
+  const root = fullPage
+    ? template.content.querySelector(".show-content,.user_content")
+    : template.content;
+  if (!root) throw new Error("Missing Canvas page body");
+  root
+    .querySelectorAll(
+      "script,style,noscript,form,nav,template,[hidden],[aria-hidden=true]",
+    )
+    .forEach((el) => el.remove());
   const found = new Map<string, Destination>();
   for (const element of root.querySelectorAll(
     "iframe[src],embed[src],object[data],a[href]",
@@ -54,13 +64,25 @@ function embeddedMaterials(html: string, base: string, course: string) {
       }
     }
   }
-  return [...found.values()];
+  const images = root.querySelectorAll("img,svg,canvas,video").length;
+  root.querySelectorAll("iframe,object,embed").forEach((el) => el.remove());
+  root
+    .querySelectorAll("br,p,div,h1,h2,h3,h4,h5,h6,li,tr,blockquote,pre")
+    .forEach((el) => el.after("\n"));
+  root.querySelectorAll("th,td").forEach((el) => el.after("  "));
+  const text = (root.textContent ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+  return { links: [...found.values()], text, images };
 }
 
 interface ModuleItem {
   id: number;
   type: string;
   page_url?: string;
+  content_id?: number;
   new_tab?: boolean;
 }
 export async function discover(
@@ -72,7 +94,7 @@ export async function discover(
   const prefix = "/courses/" + course + "/";
   const api = "/api/v1" + prefix;
   if (url.origin !== location.origin || !url.pathname.startsWith(prefix))
-    return [];
+    throw new Error("Outside course");
   const get = async (path: string, json: boolean) => {
     const response = await fetch(path, {
       signal,
@@ -100,7 +122,12 @@ export async function discover(
     )?.current;
     if (!item) throw new Error("Missing module item");
     if (item.new_tab || !["File", "Page"].includes(item.type)) return null;
-    if (item.type === "File") return [];
+    if (item.type === "File") {
+      return {
+        links: [],
+        fileId: item.content_id ? String(item.content_id) : undefined,
+      };
+    }
     page = item.page_url;
   }
   if (page) {
@@ -109,9 +136,10 @@ export async function discover(
         () => null,
       )
     )?.body;
-    if (typeof body === "string") return embeddedMaterials(body, href, course);
+    if (typeof body === "string") return pageMaterials(body, href, course);
   }
   const response = await get(href, false);
-  if (!response.headers.get("content-type")?.includes("text/html")) return [];
-  return embeddedMaterials(await response.text(), response.url, course);
+  if (!response.headers.get("content-type")?.includes("text/html"))
+    throw new Error("Expected Canvas page");
+  return pageMaterials(await response.text(), response.url, course, true);
 }

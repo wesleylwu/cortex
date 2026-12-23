@@ -5,6 +5,10 @@ export interface Child {
   included: boolean;
 }
 export interface Material {
+  href: string;
+  fileId?: string;
+  text?: string;
+  images?: number;
   id: string;
   title: string;
   checking: boolean;

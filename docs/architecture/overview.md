@@ -1,6 +1,14 @@
 # Architecture
 
-The planned monorepo contains a WXT Manifest V3 extension, one FastAPI service and shared React components. Use pnpm workspaces for TypeScript packages and manage Python dependencies separately. Add a web app when standalone access is needed.
+The monorepo contains a WXT Manifest V3 extension, one FastAPI service and shared React components. Use pnpm workspaces for TypeScript packages and manage Python dependencies separately. Add a web app when standalone access is needed.
+
+## Current implementation
+
+The extension uses React, TypeScript and CSS. The Canvas content script and Chrome side panel exchange selections for the active tab. The practice page uses the same extraction and reader components. PDF.js runs locally in a bundled worker. Generated guides use Chrome session storage. FastAPI runs on loopback and serves a practice-only Gemini adapter. A fixture server substitutes generated responses for repeatable tests.
+
+## Target architecture
+
+The table describes the intended production responsibilities. IndexedDB, Supabase and durable jobs remain planned.
 
 | Component | Responsibilities |
 | --- | --- |

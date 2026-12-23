@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { browser } from "wxt/browser";
+import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import "../../components/workspace.css";
@@ -19,7 +20,21 @@ function Workspace() {
   );
   const [sample, setSample] = useState(false);
   const [current, setCurrent] = useState<Guide>();
-  const [recent, setRecent] = useState(samples[0]);
+  const [recent, setRecent] = useState<Guide>();
+  const [generated, setGenerated] = useState<Guide[]>([]);
+  useEffect(() => {
+    if (!browser.storage?.session) return;
+    const requested = new URLSearchParams(location.search).get("guide");
+    async function load() {
+      const data = await browser.storage.session.get(null);
+      const guides = Object.entries(data)
+        .filter(([key]) => key.startsWith("guide:"))
+        .map(([, guide]) => guide as Guide);
+      setGenerated(guides);
+      if (requested) setCurrent(guides.find((g) => g.id === requested));
+    }
+    void load();
+  }, []);
   const [favorites, setFavorites] = useState(new Set([samples[1].id]));
   const [progress, setProgress] = useState<Record<string, Set<string>>>({});
   function navigate(guide?: Guide) {
@@ -33,8 +48,12 @@ function Workspace() {
       <div hidden={!!current}>
         <Dashboard
           key={String(sample)}
-          guides={sample ? samples : []}
-          recent={sample ? recent : undefined}
+          guides={sample ? samples : generated}
+          recent={
+            sample
+              ? (samples.find((g) => g.id === recent?.id) ?? samples[0])
+              : (generated.find((g) => g.id === recent?.id) ?? generated[0])
+          }
           dark={dark}
           onTheme={() => setDark(!dark)}
           onOpen={navigate}

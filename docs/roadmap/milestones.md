@@ -1,18 +1,26 @@
 # Implementation milestones
 
-Begin with a clickable mock of all [five screens](../design/screens.md) for design review. Then connect each workflow end to end. The mock dashboard previews M2. This plan proposes issue boundaries for review before publishing to GitHub.
+## Current priority · December 22, 2026
+
+**Next — [Step 7, standalone PDF generation](https://github.com/wesleylwu/cortex/issues/15).** The quarter ended and course pages are unavailable. Build and test the guide workflow with synthetic PDFs so development can continue between terms. Keep Canvas as the primary integration. Revisit this sequencing decision when an authorized course is available for [live validation](https://github.com/wesleylwu/cortex/issues/16).
+
+The first Step 7 test uses two PDFs and a simulated provider. Verify that changing a passage changes the request, citations resolve to the correct document and page, and declining consent prevents transmission. Keep offline outlines available. Review privacy and provider terms before enabling real coursework.
 
 ## M1 — Generate and verify one guide
 
-- M1.1 Build the shared design components and fictional Canvas course. Include nested and duplicate links, broken resources, conflicting lectures, diagrams, tables, formulas, scans and unsupported claims.
-- M1.2 Connect selection mode and the side panel to the fixture, then validate the UCR Modules route with authorized browser access. Depends on M1.1.
-- M1.3 Collect PDFs, Canvas text and one level of linked documents. Report failures and deduplicate. Depends on M1.2.
-- M1.4 Connect a local FastAPI service to mock generation and optional free-tier Gemini for safe fixtures. Support custom instructions. Depends on M1.3.
-- M1.5 Render the full-tab guide with evidence previews and basic citation checks. Depends on M1.4.
+| Work | Verified | Remaining |
+| --- | --- | --- |
+| [#1 Prototype](https://github.com/wesleylwu/cortex/issues/1) | Five screens, Workspace layout approved, keyboard and narrow-screen checks | Broader visual and conflicting-source fixtures |
+| [#2 Selection and panel](https://github.com/wesleylwu/cortex/issues/2) | Live UCR selection reported working. Panel synchronization, removal and course isolation passed in fixtures. | Live panel checks in #16 |
+| [#3 Step 5 extraction](https://github.com/wesleylwu/cortex/issues/3) | Local PDF text, Canvas page text, one level of inline documents, deduplication, failure reporting and partial consent | Live downloads in #16. OCR and visual interpretation in #7. |
+| [#4 Step 6 generation](https://github.com/wesleylwu/cortex/issues/4) | Real Gemini guide from fictional lecture notes. Simulated provider covered all six passages. Offline outlines work with local files. | Arbitrary extracted passages in #15 |
+| [#5 Reader and evidence](https://github.com/wesleylwu/cortex/issues/5) | Clickable citations, exact excerpt checks and missing coverage checks | Detect an unsupported claim paired with a genuine excerpt |
 
-**Exit test** — Select a PDF and a page linking to slides across two modules. Generate a focused guide from safe test data without manual file transfers. Check a citation against the original page. Confirm a broken link is reported and an intentionally unsupported claim is caught. Record UCR integration results separately.
+**M1 exit check** — The individual paths work on fixtures. The complete live flow from a UCR selection to a verified guide remains untested. Keep that distinction in release notes.
 
 ## M2 — Return to a saved library
+
+The dashboard currently reads session storage. Search and favorites work during use. Restart recovery, persistent edits and term organization are pending. The practice course accepts local PDFs. General external launches are deferred. Templates and detail settings are wired, with coverage and conflict tests remaining.
 
 - M2.1 Persist drafts and guides locally and connect the dashboard, search, favorites and course organization.
 - M2.2 Extend extraction to supported external documents and webpages. Add manual inputs, deeper expansion and visual-content checks.
@@ -39,5 +47,3 @@ Begin with a clickable mock of all [five screens](../design/screens.md) for desi
 ## Release sequence
 
 Run local prototypes first. Gate a hosted classmate alpha on authentication, spending safeguards and an appropriate private-data path. Expand to beta after the full workflow passes. Prepare Chrome Web Store release after pilot feedback. Reuse the workspace for a standalone website later.
-
-After specification approval, turn the milestone items into GitHub issues with acceptance criteria and dependencies. Apply the configured triage vocabulary. Flag unresolved decisions for human review.
