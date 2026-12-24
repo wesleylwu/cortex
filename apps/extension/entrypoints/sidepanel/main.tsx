@@ -18,21 +18,30 @@ type Port = ReturnType<typeof browser.tabs.connect>;
 function Panel() {
   const [selection, setSelection] = useState<SelectionState>();
   const [settings, setSettings] = useState(defaults());
+  const [away, setAway] = useState(false);
   const [port, setPort] = useState<Port>();
   useEffect(() => {
     let current: Port | undefined;
+    let canvasTab: number | undefined;
     let version = 0;
     async function connect() {
       const ticket = ++version;
-      current?.disconnect();
-      current = undefined;
-      setPort(undefined);
-      setSelection(undefined);
       const [tab] = await browser.tabs.query({
         active: true,
         currentWindow: true,
       });
       if (ticket !== version || tab?.id === undefined) return;
+      // Keep the live Canvas document connected while the student signs in.
+      if (!tab.url?.startsWith("https://elearn.ucr.edu/courses/")) {
+        setAway(true);
+        return;
+      }
+      setAway(false);
+      if (current && tab.id === canvasTab) return;
+      current?.disconnect();
+      setPort(undefined);
+      setSelection(undefined);
+      canvasTab = tab.id;
       const next = browser.tabs.connect(tab.id, { name: channel, frameId: 0 });
       current = next;
       next.onMessage.addListener(
@@ -49,6 +58,7 @@ function Panel() {
         // Most tabs do not run the UCR content script.
         void browser.runtime.lastError;
         if (next === current) {
+          current = undefined;
           setPort(undefined);
           setSelection(undefined);
         }
@@ -101,15 +111,18 @@ function Panel() {
           Open Cortex ↗
         </a>
       </header>
-      {selection?.active ? (
-        <ResourceSelection
-          key={selection.course}
-          selection={selection}
-          settings={settings}
-          onCommand={command}
-          onChange={configure}
-        />
-      ) : (
+      <div hidden={away}>
+        {selection?.active && (
+          <ResourceSelection
+            key={selection.course}
+            selection={selection}
+            settings={settings}
+            onCommand={command}
+            onChange={configure}
+          />
+        )}
+      </div>
+      {(away || !selection?.active) && (
         <section>
           <h1>Start in Canvas</h1>
           <p>

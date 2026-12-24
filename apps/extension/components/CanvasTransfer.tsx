@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { browser } from "wxt/browser";
 import type { Result } from "../extraction/types";
 import type { Settings } from "../canvas/panel";
-import type { Transfer } from "../canvas/transfer";
-import { inputs } from "./composition";
+import { canvasLink, type Transfer } from "../canvas/transfer";
+import { inputs, hasOmissions, exceedsLimit } from "./composition";
 
 import { accountURL } from "../canvas/account";
 
@@ -39,18 +39,14 @@ export function CanvasTransfer({
   const [accepted, accept] = useState(false);
   const parts = inputs(results);
   const chars = parts.reduce((n, p) => n + p.text.length, 0);
-  const gaps = results.some(
-    (r) =>
-      r.issue ||
-      !r.passages.length ||
-      r.passages.some((p) => p.warning || !p.text.trim()),
-  );
-  async function send(quick?: boolean) {
+  const gaps = hasOmissions(results);
+  const oversized = exceedsLimit(chars, parts.length);
+  async function send(action: "connect" | "outline" | "review") {
     run(true);
     notify("");
     try {
       const target = await verify();
-      if (quick === undefined) {
+      if (action === "connect") {
         connect(target);
         return;
       }
@@ -64,9 +60,10 @@ export function CanvasTransfer({
       const data: Transfer = {
         courseId: course,
         settings,
-        quick,
+        quick: action === "outline",
         materials: results.map(({ source, passages, issue }) => ({
           name: source.title,
+          url: canvasLink(source.href, course),
           passages,
           issue,
         })),
@@ -80,6 +77,8 @@ export function CanvasTransfer({
           (await window.receiveCanvas?.(session, selection)),
       });
       if (!reply?.result) throw Error();
+      connect(undefined);
+      accept(false);
       await browser.tabs.update(target.tabId, { active: true });
     } catch {
       notify(
@@ -102,7 +101,7 @@ export function CanvasTransfer({
             Sign in on Cortex and return here. Connection checks your account
             without sending materials.
           </p>
-          <button disabled={busy} onClick={() => send()}>
+          <button disabled={busy} onClick={() => send("connect")}>
             Connect account
           </button>
         </>
@@ -122,7 +121,7 @@ export function CanvasTransfer({
           >
             Disconnect
           </button>
-          {(chars > 60000 || parts.length > 30) && (
+          {oversized && (
             <p>
               Continue on Cortex to narrow your selection to 30 pages and 60,000
               characters.
@@ -139,18 +138,12 @@ export function CanvasTransfer({
             </label>
           )}
           <button
-            disabled={
-              busy ||
-              !chars ||
-              chars > 60000 ||
-              parts.length > 30 ||
-              (gaps && !accepted)
-            }
-            onClick={() => send(true)}
+            disabled={busy || !chars || oversized || (gaps && !accepted)}
+            onClick={() => send("outline")}
           >
             Create offline outline
           </button>
-          <button disabled={busy} onClick={() => send(false)}>
+          <button disabled={busy} onClick={() => send("review")}>
             Continue on Cortex
           </button>
         </>

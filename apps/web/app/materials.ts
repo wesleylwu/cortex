@@ -1,7 +1,12 @@
 import { maxBytes, type Result } from "../../extension/extraction/types";
 
 export type ResourceReview = Pick<Result, "issue" | "passages">;
-export type DocumentRef = { key: string; name: string; fingerprint?: string };
+export type DocumentRef = {
+  key: string;
+  name: string;
+  url?: string;
+  fingerprint?: string;
+};
 export async function fingerprint(data: Uint8Array<ArrayBuffer>) {
   const hash = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(hash), (b) =>

@@ -24,9 +24,17 @@ test("Canvas selection stays local through review and quick creation", async ({
     const site = await context.newPage();
     const canvas = await context.newPage();
     const panel = await context.newPage();
-    const leaks: string[] = [];
+    const submissions: string[] = [];
+    let disclosed = false;
+    context.on("console", (message) => {
+      if (message.text().includes("canopy")) disclosed = true;
+    });
     context.on("request", (r) => {
-      if ((r.url() + r.postData()).includes("canopy")) leaks.push(r.method());
+      if (r.url().includes("canopy")) disclosed = true;
+      if (r.postData()?.includes("canopy")) {
+        submissions.push(r.method());
+        if (r.url() !== baseURL + "/api/generate") disclosed = true;
+      }
     });
     await canvas.route("**/*", (r) =>
       r.request().url().endsWith("/modules")
@@ -57,9 +65,12 @@ test("Canvas selection stays local through review and quick creation", async ({
     await site.goto("http://127.0.0.1:3182/account");
     await connect.click();
     await expect(panel.getByRole("alert")).toBeVisible();
+    await site.bringToFront();
+    await expect(connect).toBeHidden();
     await site.goto(baseURL + "/account");
     await site.getByText("Continue with Google").click();
     await site.getByText("Open library").waitFor();
+    await canvas.bringToFront();
     await connect.click();
     await expect(panel.getByText(/ada@example.org/)).toBeVisible();
     const proceed = panel.getByText("Continue on Cortex");
@@ -94,15 +105,31 @@ test("Canvas selection stays local through review and quick creation", async ({
       .fill("Delay fixture");
     await expect(site.getByLabel(/I confirm/)).not.toBeChecked();
     await expect(site.getByText("Generate with Gemini")).toBeDisabled();
-    expect(leaks).toEqual([]);
+    expect(submissions).toEqual([]);
     await site.getByLabel(/Accept omissions/).check();
     await site.getByLabel(/I confirm/).check();
     await site.getByText("Generate with Gemini").click();
     await site.getByText("Cancel generation").click();
     await expect(site.getByText("Generation cancelled.")).toBeVisible();
+    await site.getByLabel("Guide title").fill("Edited selection");
+    await site
+      .getByRole("textbox", { name: "Instructions" })
+      .fill("Focus on light");
+    await site.getByLabel(/Accept omissions/).check();
+    await site.getByLabel(/I confirm/).check();
+    await site.getByText("Generate with Gemini").click();
+    await expect(site.getByText("Citations")).toBeVisible();
+    await expect(
+      site.getByRole("heading", { name: "Edited selection" }),
+    ).toBeVisible();
+    await site.reload();
+    await site.getByText("Open library").click();
+    await site.getByText("Edited selection", { exact: true }).first().click();
+    await expect(site.locator("blockquote").first()).toContainText(
+      "The canopy shelters birds.",
+    );
     await site.getByText("Back to library").click();
     await canvas.bringToFront();
-    await panel.getByText("Extract content").click();
     await connect.click();
     const quick = panel.getByText("Create offline outline");
     await expect(quick).toBeDisabled();
@@ -118,7 +145,12 @@ test("Canvas selection stays local through review and quick creation", async ({
     await expect(site.locator("blockquote").first()).toContainText(
       "The canopy shelters birds.",
     );
-    expect(leaks).toEqual(["POST"]);
+    expect(submissions).toEqual(["POST", "POST"]);
+    expect(disclosed).toBe(false);
+    await expect(site.locator("blockquote a").first()).toHaveAttribute(
+      "href",
+      "https://elearn.ucr.edu/courses/42/pages/notes",
+    );
   } finally {
     await context.close();
   }

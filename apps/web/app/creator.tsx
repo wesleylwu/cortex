@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import { defaults, type Settings } from "../../extension/canvas/panel";
 import {
   CitationError,
+  hasOmissions,
+  exceedsLimit,
   inputs,
   outline,
   verifiedSections,
@@ -49,12 +51,13 @@ export type CanvasDraft = {
 export async function prepareCanvas(data: Transfer): Promise<CanvasDraft> {
   const results: Record<string, ResourceReview> = {};
   const files = await Promise.all(
-    data.materials.map(async ({ name, issue, passages }) => {
+    data.materials.map(async ({ name, url, issue, passages }) => {
       const key = crypto.randomUUID();
       results[key] = { issue, passages };
       return {
         key,
         name,
+        url,
         fingerprint: await fingerprint(
           new TextEncoder().encode(JSON.stringify(passages)),
         ),
@@ -243,14 +246,7 @@ function Editor({
   const parts = all.filter(
     (p) => !excluded.includes(p.key) && !tooShort(p.text),
   );
-  const gaps =
-    parts.length !== all.length ||
-    documents.some(
-      (d) =>
-        d.issue ||
-        !d.passages.length ||
-        d.passages.some((p) => p.warning || !p.text.trim()),
-    );
+  const gaps = parts.length !== all.length || hasOmissions(documents);
   const payload = JSON.stringify(
     {
       settings,
@@ -266,7 +262,7 @@ function Editor({
     2,
   );
   const chars = parts.reduce((n, p) => n + p.text.length, 0);
-  const oversized = chars > 60000 || parts.length > 30;
+  const oversized = exceedsLimit(chars, parts.length);
   const blocked =
     !chars ||
     oversized ||
@@ -558,9 +554,9 @@ async function storeGuide(
         content: blocks.join("\n\n"),
         citations: sections.flatMap((s, section) =>
           s.citations.map((c) => {
-            const hash =
-              files.find((f) => f.key === c.source.id)?.fingerprint ??
-              notesHash;
+            const file = files.find((f) => f.key === c.source.id);
+            const hash = file?.fingerprint ?? notesHash;
+            const slide = c.location.startsWith("Slide ");
             return {
               section,
               claim: ai ? s.text : s.title,
@@ -568,7 +564,9 @@ async function storeGuide(
               name: c.source.title,
               revision: hash.slice(0, 12),
               fingerprint: hash,
-              page: c.source.id === "notes" ? undefined : c.page,
+              url: file?.url,
+              slide: slide ? c.page : undefined,
+              page: c.location.startsWith("Page ") ? c.page : undefined,
               excerpt: c.excerpt,
             };
           }),

@@ -44,7 +44,7 @@ Run `node apps/extension/tests/extraction.mjs` after building and installing the
 
 ## Generate a guide
 
-For Canvas guides, start the [website pilot](apps/web/README.md#private-pilot) with `pnpm web`. Use **Open Cortex** to sign in at http://localhost:3000/account. Keep one account tab open in the same window. Return to Canvas and extract again if switching tabs cleared the preview. Choose **Connect account** and check the email before transferring anything. If the account changes or the tab reloads, disconnect and reconnect.
+For Canvas guides, start the [website pilot](apps/web/README.md#private-pilot) with `pnpm web`. Use **Open Cortex** to sign in at http://localhost:3000/account. Keep one account tab open in the same window. Return to the same Canvas tab to resume the preview. Choose **Connect account** and check the email before transferring anything. If the account changes or the tab reloads, disconnect and reconnect.
 
 **Create offline outline** opens the saved result in the website reader. **Continue on Cortex** opens the selection for editing. Review omissions and use Gemini only for approved public or synthetic examples. Unsaved Canvas selections stay in memory. Saved guides are local to that website account and browser. Practice and standalone extension PDF guides remain under **Session guides** until Chrome closes. Live UCR checks remain separate in #16.
 
