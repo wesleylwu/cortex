@@ -177,6 +177,9 @@ test("drafts follow the pilot and course across a browser restart", async ({
   }
 });
 
+// Deliberately corrupt the response after API verification to exercise
+// the browser's independent citation checks. The timeout case above uses
+// the real failed-job response from FastAPI.
 test("reject bad evidence and flag a real quote contradicting the claim", async ({
   page,
 }) => {
@@ -302,4 +305,33 @@ test("accepted generation survives closing Chrome and saves once", async ({
   } finally {
     await context.close();
   }
+});
+
+test("a second tab cannot replace a pending guide and cancellation keeps the draft", async ({
+  page,
+  context,
+}) => {
+  await start(page);
+  const second = await context.newPage();
+  await second.goto("/account");
+  await resume(second);
+  for (const tab of [page, second]) {
+    await tab
+      .getByLabel("Paste notes")
+      .fill("Public example for cancellation.");
+    await tab.getByLabel("Generation mode").selectOption("ai");
+    await tab
+      .getByRole("textbox", { name: "Instructions" })
+      .fill("Delay fixture");
+    await tab.getByLabel(/I confirm/).check();
+  }
+  await page.getByText("Generate with Gemini").click();
+  await expect(page.getByText("Cancel generation")).toBeVisible();
+  await second.getByText("Generate with Gemini").click();
+  await expect(second.getByText(/already in progress/)).toBeVisible();
+  await page.getByText("Cancel generation").click();
+  await expect(page.getByText("Generation cancelled.")).toBeVisible();
+  await expect(page.getByLabel("Paste notes")).toHaveValue(
+    "Public example for cancellation.",
+  );
 });

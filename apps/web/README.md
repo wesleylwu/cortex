@@ -103,7 +103,7 @@ Cancellation discards late responses but cannot recall a provider request.
 CORTEX_DAILY_JOBS defaults to 10 accepted jobs per account. CORTEX_DAILY_CALLS
 defaults to 100 provider attempts across the website and extension combined.
 Both reset at midnight UTC. Set the call cap to zero to disable provider use.
-One retry is allowed for provider gateway errors. A crash before checkpointing
-a response can repeat a provider call. Each attempt consumes global capacity,
+One retry is allowed for provider gateway errors. If the worker crashes mid-call, the job
+fails to avoid resending a request with an unknown outcome. Each attempt consumes global capacity,
 while each job consumes one account slot. Use a free-tier project with billing
 disabled. The call cap limits volume and does not guarantee a dollar amount.

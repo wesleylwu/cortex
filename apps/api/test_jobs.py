@@ -55,3 +55,15 @@ class Background(unittest.TestCase):
         self.jobs.reserve_call()
         with self.assertRaises(HTTPException):
             self.jobs.submit("bob", "two", "Another source")
+
+    def test_restart_with_unknown_provider_outcome_does_not_resend(self):
+        calls = []
+        def interrupted(text):
+            calls.append(text)
+            raise SystemExit()
+        with self.assertRaises(SystemExit):
+            self.jobs.step(interrupted, None)
+        resumed = Jobs(self.path)
+        resumed.step(calls.append, None)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(resumed.status("alice", "one")["state"], "failed")

@@ -109,13 +109,18 @@ function Editor({
   async function add(list: File[], existing?: DocumentRef) {
     run(true);
     reset();
+    const selected = list.map(
+      (file) => existing ?? { key: crypto.randomUUID(), name: file.name },
+    );
+    // Persist reconnect targets before opening the first file.
+    if (!existing) edit({ files: [...files, ...selected] });
     const updated = [...files];
     const parsed = { ...results };
     try {
-      for (const file of list) {
+      for (const [index, file] of list.entries()) {
         const { ref, result } = await readFile(
           file,
-          existing ?? { key: crypto.randomUUID(), name: file.name },
+          selected[index],
           controller.current.signal,
         );
         if (controller.current.signal.aborted) return;
@@ -544,8 +549,19 @@ export function useGeneration(
 
   async function submit(job: Job, payload: string) {
     fail("");
+    const claimed = await navigator.locks.request(key, () => {
+      const previous = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (previous && Date.now() - previous.created < 86400000) return false;
+      localStorage.setItem(key, JSON.stringify(job));
+      return true;
+    });
+    if (!claimed) {
+      fail(
+        "A guide is already in progress. Return to its tab or reload the library to resume.",
+      );
+      return;
+    }
     notify("Preparing guide…");
-    localStorage.setItem(key, JSON.stringify(job));
     try {
       const response = await fetch("/api/generate", {
         method: "POST",
@@ -581,13 +597,19 @@ export function useGeneration(
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
+        if (Date.now() - job.created >= 86400000) {
+          clear(job);
+          notify("");
+          fail("Generation expired. Review and submit again.");
+          return;
+        }
         const response = await fetch("/api/generate?status", {
           method: cancel ? "PATCH" : "GET",
           headers: { ...headers, "x-job": job.id },
           signal: AbortSignal.timeout(10000),
         });
         if (stopped) return;
-        if (response.status === 404 || Date.now() - job.created > 86400000) {
+        if (response.status === 404) {
           clear(job);
           notify("");
           fail("Generation failed or expired. Review and submit again.");

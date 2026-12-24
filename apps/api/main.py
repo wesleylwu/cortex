@@ -275,13 +275,16 @@ def cancel(request: Request):
 
 def generate_job(source):
     data = PdfRequest.model_validate_json(source)
-    locations = [p.model_dump(exclude={"text"}) for p in data.pages]
-    return request_draft(validate_pages(data), data.settings, locations).model_dump_json()
+    return request_draft(validate_pages(data), data.settings, locations_for(data)).model_dump_json()
 
 
 def verify_job(source, draft):
     data = PdfRequest.model_validate_json(source)
     return verify(Draft.model_validate_json(draft), validate_pages(data), data.settings).model_dump_json()
+
+
+def locations_for(data):
+    return [p.model_dump(exclude={"text"}) for p in data.pages]
 
 
 def validate_pages(data):
@@ -300,7 +303,6 @@ def generate_pages(data: PdfRequest) -> Draft:
     if not gate.acquire(blocking=False):
         raise HTTPException(429, "Another guide is being generated.")
     try:
-        locations = [p.model_dump(exclude={"text"}) for p in data.pages]
-        return generate(passages, data.settings, locations)
+        return generate(passages, data.settings, locations_for(data))
     finally:
         gate.release()

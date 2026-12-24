@@ -38,21 +38,24 @@ class Jobs:
         with self.transaction() as db:
             return self.allowance(db, owner)
 
-    def allowance(self, db, owner):
+    def capacity(self, db):
         start = int(time.time() // DAY) * DAY
+        calls = db.execute("SELECT total FROM calls WHERE day=?", (start,)).fetchone()
+        return start, (calls[0] if calls else 0) >= self.global_limit
+
+    def allowance(self, db, owner):
+        start, blocked = self.capacity(db)
         used = db.execute("SELECT count(*) FROM jobs WHERE owner=? AND created>=?",
                           (owner, start)).fetchone()[0]
-        calls = db.execute("SELECT total FROM calls WHERE day=?", (start,)).fetchone()
-        return dict(used=used, limit=self.account_limit, reset=start + DAY,
-                    blocked=(calls[0] if calls else 0) >= self.global_limit)
+        return dict(used=used, limit=self.account_limit, reset=start + DAY, blocked=blocked)
 
     def reserve_call(self):
         with self.transaction() as db:
-            usage = self.allowance(db, "")
-            if usage["blocked"]:
+            start, blocked = self.capacity(db)
+            if blocked:
                 raise HTTPException(429)
             db.execute("""INSERT INTO calls VALUES (?,1)
-                          ON CONFLICT(day) DO UPDATE SET total=total+1""", (usage["reset"] - DAY,))
+                          ON CONFLICT(day) DO UPDATE SET total=total+1""", (start,))
 
     def submit(self, owner, key, source):
         digest = hashlib.sha256(source.encode()).hexdigest()
@@ -97,7 +100,9 @@ class Jobs:
                 return False
             key = row["owner"], row["id"]
             if row["draft"] is None:
-                if row["attempts"] >= 2:
+                # A previous worker disappeared with an outstanding request.
+                # Its outcome is unknown, so never automatically replay it.
+                if row["state"] == "generating" or row["attempts"] >= 2:
                     db.execute("UPDATE jobs SET state='failed',source=NULL WHERE owner=? AND id=?", key)
                     return True
                 db.execute("UPDATE jobs SET state='generating',attempts=attempts+1 WHERE owner=? AND id=?", key)
@@ -117,6 +122,9 @@ class Jobs:
             # Provider exceptions may contain source text. Never persist or log them.
             if (row["draft"] is None and row["attempts"] == 0
                     and isinstance(error, HTTPException) and error.status_code == 502):
+                with self.transaction() as db:
+                    db.execute("""UPDATE jobs SET state='preparing'
+                                  WHERE owner=? AND id=? AND state='generating'""", key)
                 return True
             with self.transaction() as db:
                 db.execute("""UPDATE jobs SET state='failed',source=NULL,draft=NULL
