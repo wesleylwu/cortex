@@ -1,3 +1,4 @@
+import { Reader } from "./reader";
 import { Creator } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
@@ -151,8 +152,12 @@ export function Library({ owner, token }: { owner: string; token: string }) {
       aria-label="Study guides"
       className="grid gap-4 min-w-0 wrap-anywhere"
     >
-      <h1>{home ? "Home" : "Library"}</h1>
-      <p>Saved on this device only</p>
+      {!guide && (
+        <>
+          <h1>{home ? "Home" : "Library"}</h1>
+          <p>Saved on this device only</p>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       {creating ? (
         <Creator
@@ -166,7 +171,12 @@ export function Library({ owner, token }: { owner: string; token: string }) {
           }}
         />
       ) : guide ? (
-        <Reader guide={guide} close={() => select("")} />
+        <Reader
+          owner={owner}
+          key={guide.id}
+          guide={guide}
+          close={() => select("")}
+        />
       ) : (
         <div className="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
           <Courses
@@ -415,54 +425,5 @@ export function Library({ owner, token }: { owner: string; token: string }) {
         </div>
       )}
     </section>
-  );
-}
-
-function Reader({ guide, close }: { guide: SavedGuide; close: () => void }) {
-  const [index, setIndex] = useState(guide.versions.length - 1);
-  const version = guide.versions[index];
-  return (
-    <>
-      <button className="link" onClick={close}>
-        Back to library
-      </button>
-      <h2>{guide.title}</h2>
-      <select
-        aria-label="Guide version"
-        value={index}
-        onChange={(e) => setIndex(Number(e.target.value))}
-      >
-        {guide.versions.map((_, i) => (
-          <option key={i} value={i}>
-            {i ? "Version " + (i + 1) : "Original guide"}
-          </option>
-        ))}
-      </select>
-      <div className="whitespace-pre-wrap">{version.content}</div>
-      {!!version.citations.length && <h3>Citations</h3>}
-      {version.citations.map((c, i) => (
-        <blockquote key={i} className="border-l-2 pl-4">
-          <strong>{c.claim}</strong>
-          <p>
-            {c.name} · {c.sourceId} · {c.revision}
-            {c.page && " · Page " + c.page}
-          </p>
-          <small>Revision fingerprint · {c.fingerprint}</small>
-          <div>{c.excerpt}</div>
-          {c.url?.startsWith("https://") ? (
-            <a
-              className="underline"
-              rel="noreferrer"
-              target="_blank"
-              href={c.url}
-            >
-              Open source
-            </a>
-          ) : (
-            <small>Reconnect source to view the original file</small>
-          )}
-        </blockquote>
-      ))}
-    </>
   );
 }

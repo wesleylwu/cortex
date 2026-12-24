@@ -71,3 +71,16 @@ approved requests. The browser cannot determine the key's billing tier.
 
 The web tests require uv and start a simulated provider on port 18743.
 They use fictional PDFs and do not require a Gemini key.
+
+## Read a saved guide
+
+Open a guide from the library. Expand **Contents** to jump between sections.
+Select a numbered citation to compare its saved excerpt and revision with
+the guide. Escape returns focus to the reference. You can inspect excerpts
+without reconnecting the original file. A genuine excerpt can contradict
+the generated text, so claims remain flagged for review.
+
+The reader saves your place on this device when scrolling stops. Choose
+**Understood** or **Needs review** separately for each section. Each guide
+version keeps its own progress. Older guides without saved section boundaries
+appear as one section.

@@ -176,3 +176,78 @@ test("drafts follow the pilot and course across a browser restart", async ({
     await context.close();
   }
 });
+
+test("reject bad evidence and flag a real quote contradicting the claim", async ({
+  page,
+}) => {
+  await start(page);
+  const excerpt = "Shade reduces growth.";
+  await page.getByLabel("Paste notes").fill(excerpt);
+  await page.getByLabel("Generation mode").selectOption("ai");
+  const submit = async (
+    evidence: { passage: number | string; excerpt: string }[],
+  ) => {
+    await page.route(
+      "**/api/generate",
+      (route) =>
+        route.fulfill({
+          json: {
+            sections: [
+              { title: "Growth", text: "Shade increases growth.", evidence },
+            ],
+          },
+        }),
+      { times: 1 },
+    );
+    await page.getByLabel(/I confirm/).check();
+    await page.getByText("Generate with Gemini").click();
+  };
+  for (const evidence of [
+    [{ passage: 2, excerpt }],
+    [{ passage: 0, excerpt: "Invented." }],
+    [],
+    [{ passage: "0", excerpt }],
+  ]) {
+    await submit(evidence);
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Generation failed" }),
+    ).toBeVisible();
+  }
+  await submit([{ passage: 0, excerpt }]);
+  await page.getByRole("button", { name: "Citation 1" }).click();
+  const evidence = page.getByRole("dialog");
+  await expect(evidence.getByText(/Shade increases growth/)).toBeVisible();
+  await expect(evidence.getByText(excerpt)).toBeVisible();
+  await expect(evidence.getByText(/Claim unverified/)).toBeVisible();
+});
+
+test("report a selected page missing from otherwise genuine evidence", async ({
+  page,
+}) => {
+  await start(page);
+  await page
+    .getByLabel("Choose PDFs")
+    .setInputFiles("../extension/public/practice/reading.pdf");
+  await expect(page.getByLabel(/reading.pdf · Page 2/)).toBeChecked();
+  await page.getByLabel("Generation mode").selectOption("ai");
+  await page.route("**/api/generate", (route) =>
+    route.fulfill({
+      json: {
+        sections: [
+          {
+            title: "Stacks",
+            text: "Stacks are called grana.",
+            evidence: [
+              { passage: 0, excerpt: "Stacks of thylakoids are called grana." },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.getByLabel(/I confirm/).check();
+  await page.getByText("Generate with Gemini").click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: /Incomplete source coverage/ }),
+  ).toBeVisible();
+});

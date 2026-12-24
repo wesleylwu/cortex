@@ -77,6 +77,8 @@ export function outline(parts: Input[], settings: Settings): Section[] {
   });
 }
 
+export class CitationError extends Error {}
+
 export function verifiedSections(
   data: { sections: DraftSection[] },
   parts: Input[],
@@ -85,7 +87,7 @@ export function verifiedSections(
   const covered = new Set<number>();
   const sections: Section[] = data.sections.map(
     (s: DraftSection, i: number) => {
-      if (!s.evidence.length) throw Error("Missing citations.");
+      if (!s.evidence.length) throw new CitationError("Missing citations.");
       return {
         id: String(i),
         title: s.title,
@@ -98,11 +100,12 @@ export function verifiedSections(
         citations: s.evidence.map((e) => {
           const part = parts[e.passage];
           if (
+            !Number.isInteger(e.passage) ||
             !part ||
             !normalize(e.excerpt) ||
             !normalize(part.text).includes(normalize(e.excerpt))
           )
-            throw Error(
+            throw new CitationError(
               "Citation mismatch. Check the extracted text and retry.",
             );
           covered.add(e.passage);
@@ -116,6 +119,7 @@ export function verifiedSections(
       };
     },
   );
-  if (covered.size !== parts.length) throw Error("Incomplete source coverage.");
+  if (covered.size !== parts.length)
+    throw new CitationError("Incomplete source coverage.");
   return sections;
 }

@@ -6,11 +6,21 @@ type Citation = {
   fingerprint: string;
   name: string;
   page?: number;
+  slide?: number;
+  section?: number;
   excerpt: string;
   url?: string;
   claim?: string;
 };
-export type Version = { content: string; citations: Citation[] };
+export type Assessment = "unmarked" | "review" | "understood";
+export type Position = { section: number; fraction: number; percent: number };
+export type Version = {
+  position?: Position;
+  study?: Record<number, Assessment>;
+  content: string;
+  sections?: string[];
+  citations: Citation[];
+};
 type CanvasCourse = { origin: string; courseId: string };
 export type SavedGuide = {
   canvas?: CanvasCourse;
@@ -18,6 +28,7 @@ export type SavedGuide = {
   title: string;
   courseId?: string;
   opened?: number;
+  readingVersion?: number;
   course: string;
   term: string;
   created: number;
