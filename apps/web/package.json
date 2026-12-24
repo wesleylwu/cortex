@@ -10,6 +10,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
     "class-variance-authority": "^0.7",
+    "dexie": "^4.4.7",
     "geist": "^1",
     "lucide-react": "^0.545.0",
     "next": "^16",
@@ -23,6 +24,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.27.7",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

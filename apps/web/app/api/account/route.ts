@@ -32,6 +32,7 @@ async function account(request: Request) {
   const profile = user.user_metadata.cortex;
   return Response.json(
     {
+      id: user.id,
       email: user.email,
       profile:
         typeof profile?.school === "string" && typeof profile.term === "string"

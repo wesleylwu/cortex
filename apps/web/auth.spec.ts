@@ -15,6 +15,7 @@ test("only the invited bearer can read their own account", async ({
     expect(response.status()).toBe(status);
     if (status === 200)
       expect(await response.json()).toEqual({
+        id: pilots.ben,
         email: "ben@example.org",
         profile: null,
       });

@@ -1,10 +1,11 @@
 "use client";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import { Library } from "../library";
 import { Button } from "../button";
 
 type Profile = { school: string; term: string };
-type Account = { email: string; profile: Profile | null };
+type Account = { id: string; email: string; profile: Profile | null };
 let client: SupabaseClient | undefined;
 
 export default function AccountPage() {
@@ -42,8 +43,9 @@ export default function AccountPage() {
     );
     return () => data.subscription.unsubscribe();
   }, []);
+  const [library, setLibrary] = useState(false);
   return (
-    <main className="max-w-lg! pt-[10vh]!">
+    <main className={library && token ? "" : "max-w-lg! pt-[10vh]!"}>
       <a href="/" className="text-xl font-bold">
         cortex
       </a>
@@ -54,6 +56,8 @@ export default function AccountPage() {
             <p>Checking your session…</p>
           ) : token ? (
             <Workspace
+              library={library}
+              setLibrary={setLibrary}
               key={token}
               token={token}
               auth={auth}
@@ -121,7 +125,11 @@ function Workspace({
   token,
   auth,
   notify,
+  library,
+  setLibrary,
 }: {
+  library: boolean;
+  setLibrary: (open: boolean) => void;
   token: string;
   auth: SupabaseClient;
   notify: (message: string) => void;
@@ -185,7 +193,12 @@ function Workspace({
       {account && (
         <>
           <p className="break-all">{account.email}</p>
-          {account.profile ? (
+          <Button onClick={() => setLibrary(!library)}>
+            {library ? "Back to account" : "Open library"}
+          </Button>
+          {library ? (
+            <Library owner={account.id} />
+          ) : account.profile ? (
             <>
               <h1>Get started</h1>
               <p>
