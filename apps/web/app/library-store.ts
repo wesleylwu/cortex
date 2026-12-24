@@ -11,9 +11,13 @@ type Citation = {
   claim?: string;
 };
 export type Version = { content: string; citations: Citation[] };
+type CanvasCourse = { origin: string; courseId: string };
 export type SavedGuide = {
+  canvas?: CanvasCourse;
   id: string;
   title: string;
+  courseId?: string;
+  opened?: number;
   course: string;
   term: string;
   created: number;
@@ -24,19 +28,86 @@ export type SavedGuide = {
   versions: [Version, ...Version[]];
 };
 
+export type Course = {
+  id: string;
+  name: string;
+  term: string;
+  color: string;
+  archived?: boolean;
+  canvas?: CanvasCourse;
+};
+export const defaultColor = "#7664ba";
+
+async function assignCourse(
+  courses: Dexie.Table<Course, string>,
+  guide: SavedGuide,
+) {
+  if (guide.canvas && !guide.courseId) {
+    const { origin, courseId } = guide.canvas;
+    const url = new URL(origin);
+    if (url.protocol !== "https:" || !courseId.trim())
+      throw Error("Invalid Canvas course");
+    const existing = await courses
+      .where("[canvas.origin+canvas.courseId+term]")
+      .equals([url.origin, courseId, guide.term])
+      .first();
+    return (
+      existing?.id ??
+      courses.add({
+        id: crypto.randomUUID(),
+        name: guide.course,
+        term: guide.term,
+        color: defaultColor,
+        canvas: { origin: url.origin, courseId },
+      })
+    );
+  }
+  const existing = guide.courseId
+    ? await courses.get(guide.courseId)
+    : await courses
+        .where("[term+name]")
+        .equals([guide.term, guide.course])
+        .filter((c) => !c.canvas)
+        .first();
+  if (existing) return existing.id;
+  if (guide.courseId) throw Error("Unknown course");
+  return courses.add({
+    id: crypto.randomUUID(),
+    name: guide.course,
+    term: guide.term,
+    color: defaultColor,
+  });
+}
+
 export function openLibrary(owner: string) {
   if (!owner) throw Error("Missing account");
   const db = new Dexie("cortex-" + owner);
   db.version(1).stores({ guides: "id,trashed" });
+  db.version(2)
+    .stores({ courses: "id,[term+name],&[canvas.origin+canvas.courseId+term]" })
+    .upgrade(async (tx) => {
+      const guides = tx.table<SavedGuide, string>("guides");
+      for (const guide of await guides.toArray()) {
+        await guides.update(guide.id, {
+          courseId: await assignCourse(tx.table("courses"), guide),
+        });
+      }
+    });
+  const courses = db.table<Course, string>("courses");
   const guides = db.table<SavedGuide, string>("guides");
-  return { db, guides };
+  return { db, guides, courses };
 }
 
 // Insert only. A repeated ID must never overwrite the original guide.
 export async function saveGuide(owner: string, guide: SavedGuide) {
-  const { db, guides } = openLibrary(owner);
+  const { db, guides, courses } = openLibrary(owner);
   try {
-    await guides.add(guide);
+    await db.transaction("rw", guides, courses, async () => {
+      await guides.add({
+        ...guide,
+        courseId: await assignCourse(courses, guide),
+      });
+    });
   } finally {
     db.close();
   }
@@ -49,6 +120,8 @@ export function purgeExpired(guides: ReturnType<typeof openLibrary>["guides"]) {
 }
 
 export type Action =
+  | "Open"
+  | "Move"
   | "Favorite"
   | "Pin"
   | "Duplicate"
@@ -61,11 +134,11 @@ export async function applyGuideAction(
   owner: string,
   id: string,
   action: Action,
-  title?: string,
+  value?: string,
 ) {
-  const { db, guides } = openLibrary(owner);
+  const { db, guides, courses } = openLibrary(owner);
   try {
-    await db.transaction("rw", guides, async () => {
+    await db.transaction("rw", guides, courses, async () => {
       const guide = await guides.get(id);
       if (!guide) return;
       if (guide.trashed !== undefined) {
@@ -76,16 +149,30 @@ export async function applyGuideAction(
         return;
       }
       switch (action) {
+        case "Open":
+          await guides.update(id, { opened: Date.now() });
+          break;
+        case "Move": {
+          const course = value && (await courses.get(value));
+          if (course)
+            await guides.update(id, {
+              courseId: course.id,
+              course: course.name,
+              term: course.term,
+            });
+          break;
+        }
         case "Duplicate":
           await guides.add({
             ...guide,
             id: crypto.randomUUID(),
             title: guide.title + " (copy)",
+            opened: undefined,
             created: Date.now(),
           });
           break;
         case "Rename":
-          if (title) await guides.update(id, { title });
+          if (value) await guides.update(id, { title: value });
           break;
         case "Favorite":
           await guides.update(id, { favorite: !guide.favorite });
