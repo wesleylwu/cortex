@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { chromium, test, expect, type Page } from "@playwright/test";
 
 async function start(page: Page) {
   await page.goto("/account");
@@ -36,7 +37,6 @@ test("private outline resumes locally and reopens with evidence", async ({
   expect(sent).toEqual([]);
 });
 
-import { readFileSync } from "node:fs";
 test("review duplicate PDFs, reconnect and approve only included material", async ({
   page,
 }) => {
@@ -55,7 +55,9 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   );
   await page
     .getByLabel("Choose PDFs")
-    .setInputFiles([...files, pdf(Buffer.from("broken"))], { timeout: 3000 });
+    .setInputFiles([...files, files[0], pdf(Buffer.from("broken"))], {
+      timeout: 3000,
+    });
   const first = page.getByLabel("1 · same.pdf · Page 1");
   await expect(page.getByText("Expected a readable PDF.")).toBeVisible();
   await first.uncheck();
@@ -115,4 +117,62 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   await expect(
     page.getByText("Synthetic sunlight.", { exact: true }),
   ).toBeVisible();
+});
+
+test("drafts follow the pilot and course across a browser restart", async ({
+  baseURL,
+}, info) => {
+  test.setTimeout(90000);
+  const launch = () =>
+    chromium.launchPersistentContext(info.outputPath("draft-profile"), {
+      channel: "chrome",
+      baseURL,
+    });
+  let context = await launch();
+  try {
+    const first = await context.newPage();
+    await start(first);
+    await first.getByLabel("Paste notes").fill("CORTEX / private research");
+    await first.getByText("Save offline outline").click();
+    await expect(first.getByText(/CORTEX \/ private research/)).toHaveCount(2);
+    await first.getByText("Back to library").click();
+    await first.getByText("New course").click();
+    await first.getByLabel("Course name").fill("BIO");
+    await first.getByLabel("Academic term").fill("Fall");
+    await first.getByText("Save course").click();
+    await first.getByRole("button", { name: "Create study guide" }).click();
+    await expect(first.getByLabel("Paste notes")).toHaveValue(
+      "CORTEX / private research",
+    );
+    await first
+      .getByRole("combobox", { name: "Course", exact: true })
+      .selectOption({ label: "BIO · Fall" });
+    await expect(first.getByLabel("Paste notes")).toHaveValue("");
+    await first.getByLabel("Template").selectOption("Exam Prep");
+    await first.getByLabel("Paste notes").fill("Biology notes");
+    await context.close();
+    context = await launch();
+    const page = await context.newPage();
+    await page.goto("/account");
+    await resume(page);
+    await page
+      .getByRole("combobox", { name: "Course", exact: true })
+      .selectOption({ label: "BIO · Fall" });
+    await expect(page.getByLabel("Paste notes")).toHaveValue("Biology notes");
+    await expect(page.getByLabel("Depth")).toHaveValue("Detailed");
+    await page.getByText("Sign out").click();
+    await page
+      .getByLabel("Email address", { exact: true })
+      .fill("ben@example.org");
+    await page.getByText("Send magic link").click();
+    await expect(page.getByText(/Check your email/)).toBeVisible();
+    const mail = await page.request.get(
+      "http://127.0.0.1:3182/inbox?email=ben@example.org",
+    );
+    await page.goto(await mail.json());
+    await resume(page);
+    await expect(page.getByLabel("Paste notes")).toHaveValue("");
+  } finally {
+    await context.close();
+  }
 });

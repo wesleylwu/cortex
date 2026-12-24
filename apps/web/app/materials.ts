@@ -1,5 +1,6 @@
 import { maxBytes, type Result } from "../../extension/extraction/types";
 
+export type ResourceReview = Pick<Result, "issue" | "passages">;
 export type DocumentRef = { key: string; name: string; fingerprint?: string };
 export async function fingerprint(data: Uint8Array<ArrayBuffer>) {
   const hash = await crypto.subtle.digest("SHA-256", data);
@@ -12,16 +13,10 @@ export async function readFile(
   file: File,
   ref: DocumentRef,
   signal: AbortSignal,
-): Promise<{ ref: DocumentRef; result: Result }> {
-  const source = {
-    key: ref.key,
-    title: ref.name,
-    kind: "file" as const,
-    href: "",
-  };
+): Promise<{ ref: DocumentRef; result: ResourceReview }> {
   const issue = (issue: string) => ({
     ref,
-    result: { source, issue, passages: [] },
+    result: { issue, passages: [] },
   });
   if (file.size > maxBytes) return issue("File exceeds the 50 MB limit.");
   try {
@@ -37,7 +32,7 @@ export async function readFile(
       import.meta.url,
     ).href;
     const passages = await readPDF(worker, bytes, false, signal);
-    return { ref: { ...ref, fingerprint: hash }, result: { source, passages } };
+    return { ref: { ...ref, fingerprint: hash }, result: { passages } };
   } catch {
     return issue("Unreadable PDF. Check for damage or a password.");
   }

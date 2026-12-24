@@ -40,7 +40,11 @@ export function outline(parts: Input[], settings: Settings): Section[] {
     const lines = part.text
       .split(/\n|(?<=[.!?])\s+/)
       .map(normalize)
-      .filter((line) => line.length > 0 && !/^CORTEX\s+\//i.test(line));
+      .filter(
+        (line) =>
+          line.length > 0 &&
+          (!/^(reading|slides):/.test(part.key) || !/^CORTEX\s+\//i.test(line)),
+      );
     const heading =
       lines.length > 1 && lines[0].length < 70 && !/[.!?]$/.test(lines[0])
         ? lines.shift()
@@ -62,6 +66,7 @@ export function outline(parts: Input[], settings: Settings): Section[] {
         {
           source: part.source,
           location: part.location,
+          page: part.page,
           excerpt: chosen[0]?.line ?? part.text,
         },
       ],
@@ -104,6 +109,7 @@ export function verifiedSections(
           return {
             source: part.source,
             location: part.location,
+            page: part.page,
             excerpt: e.excerpt,
           };
         }),

@@ -1,4 +1,9 @@
-import { readFile, fingerprint, type DocumentRef } from "./materials";
+import {
+  readFile,
+  fingerprint,
+  type ResourceReview,
+  type DocumentRef,
+} from "./materials";
 import { GuideSettings } from "./guide-settings";
 import type { Result } from "../../extension/extraction/types";
 import { useEffect, useRef, useState } from "react";
@@ -41,8 +46,11 @@ type Props = {
 };
 export function Creator(props: Props) {
   const { courses, initial, owner } = props;
+  const independent = courses.find(
+    (c) => !c.canvas && c.name === "Independent study" && c.term === "Personal",
+  );
   const [selected, select] = useState(
-    courses.find((c) => c.id === initial)?.id ?? "",
+    courses.find((c) => c.id === initial)?.id ?? independent?.id ?? "",
   );
   const course = courses.find((c) => c.id === selected);
   const storageKey = JSON.stringify(["creation", owner, course?.id]);
@@ -55,7 +63,7 @@ export function Creator(props: Props) {
           value={course?.id ?? ""}
           onChange={(e) => select(e.target.value)}
         >
-          <option value="">Independent study</option>
+          {!independent && <option value="">Independent study</option>}
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {courseLabel(c)}
@@ -83,10 +91,10 @@ function Editor({
   const [draft, set] = useState(() => load(storageKey));
   const [error, fail] = useState("");
   const [busy, run] = useState(false);
-  const [results, review] = useState<Record<string, Result>>({});
+  const [results, review] = useState<Record<string, ResourceReview>>({});
   const [ai, mode] = useState(false);
-  const [accepted, accept] = useState(false);
-  const [approved, approve] = useState(false);
+  const [omissionsAccepted, acceptOmissions] = useState(false);
+  const [sendingApproved, approveSending] = useState(false);
   const controller = useRef(new AbortController());
   useEffect(() => {
     controller.current = new AbortController();
@@ -94,8 +102,8 @@ function Editor({
   }, []);
   const { notes, settings, title, files, excluded } = draft;
   function reset() {
-    approve(false);
-    accept(false);
+    approveSending(false);
+    acceptOmissions(false);
   }
   async function add(list: File[], existing?: DocumentRef) {
     run(true);
@@ -111,6 +119,11 @@ function Editor({
         );
         if (controller.current.signal.aborted) return;
         if (existing) updated[files.indexOf(existing)] = ref;
+        else if (
+          ref.fingerprint &&
+          updated.some((file) => file.fingerprint === ref.fingerprint)
+        )
+          continue;
         else updated.push(ref);
         parsed[ref.key] = result;
       }
@@ -148,8 +161,9 @@ function Editor({
       passages: [{ location: "Notes", text: notes.trim() }],
     },
   ]);
+  const tooShort = (text: string) => ai && text.trim().length < 8;
   const parts = all.filter(
-    (p) => !excluded.includes(p.key) && (!ai || p.text.trim().length >= 8),
+    (p) => !excluded.includes(p.key) && !tooShort(p.text),
   );
   const gaps =
     parts.length !== all.length ||
@@ -178,11 +192,11 @@ function Editor({
     !chars ||
     oversized ||
     !title.trim() ||
-    (gaps && !accepted) ||
-    (ai && !approved);
+    (gaps && !omissionsAccepted) ||
+    (ai && !sendingApproved);
   async function save() {
     if (blocked || busy) return;
-    approve(false);
+    approveSending(false);
     fail("");
     run(true);
     try {
@@ -206,7 +220,7 @@ function Editor({
         new TextEncoder().encode(notes.trim()),
       );
       if (controller.current.signal.aborted) return;
-      await saveGuide(owner, {
+      const assigned = await saveGuide(owner, {
         id,
         title: title.trim(),
         courseId: course?.id,
@@ -240,10 +254,7 @@ function Editor({
                   name: c.source.title,
                   revision: hash.slice(0, 12),
                   fingerprint: hash,
-                  page:
-                    c.source.id === "notes"
-                      ? undefined
-                      : Number(c.location.split(" ")[1]),
+                  page: c.source.id === "notes" ? undefined : c.page,
                   excerpt: c.excerpt,
                 };
               }),
@@ -251,6 +262,15 @@ function Editor({
           },
         ],
       });
+      if (!course) {
+        const key = JSON.stringify(["creation", owner, assigned]);
+        try {
+          localStorage.setItem(key, JSON.stringify(draft));
+          localStorage.removeItem(storageKey);
+        } catch {
+          // Keep the original draft if storage is full.
+        }
+      }
       close(id);
     } catch {
       fail(
@@ -329,7 +349,7 @@ function Editor({
             )}
             {result?.passages.map((p, j) => {
               const key = f.key + ":" + j;
-              const short = ai && p.text.trim().length < 8;
+              const short = tooShort(p.text);
               return (
                 <div key={key}>
                   <label>
@@ -365,7 +385,7 @@ function Editor({
           onChange={(e) => edit({ notes: e.target.value })}
         />
       </label>
-      {ai && !!notes.trim() && notes.trim().length < 8 && (
+      {!!notes.trim() && tooShort(notes) && (
         <p>Notes omitted. Enter at least eight characters.</p>
       )}
       <GuideSettings
@@ -396,10 +416,10 @@ function Editor({
         <label>
           <input
             type="checkbox"
-            checked={accepted}
+            checked={omissionsAccepted}
             onChange={(e) => {
-              accept(e.target.checked);
-              approve(false);
+              acceptOmissions(e.target.checked);
+              approveSending(false);
             }}
           />{" "}
           Accept omissions and use readable selections only
@@ -427,8 +447,8 @@ function Editor({
           <label>
             <input
               type="checkbox"
-              checked={approved}
-              onChange={(e) => approve(e.target.checked)}
+              checked={sendingApproved}
+              onChange={(e) => approveSending(e.target.checked)}
             />{" "}
             I confirm all text and instructions are public or synthetic and
             consent to sending them to Gemini.
