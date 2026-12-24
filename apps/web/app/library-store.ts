@@ -121,7 +121,6 @@ export function purgeExpired(guides: ReturnType<typeof openLibrary>["guides"]) {
 
 export type Action =
   | "Open"
-  | "Move"
   | "Favorite"
   | "Pin"
   | "Duplicate"
@@ -133,8 +132,7 @@ export type Action =
 export async function applyGuideAction(
   owner: string,
   id: string,
-  action: Action,
-  value?: string,
+  action: Exclude<Action, "Rename"> | { courseId: string } | { title: string },
 ) {
   const { db, guides, courses } = openLibrary(owner);
   try {
@@ -148,20 +146,23 @@ export async function applyGuideAction(
           await guides.update(id, { trashed: undefined });
         return;
       }
+      if (typeof action === "object") {
+        if ("title" in action) await guides.update(id, { title: action.title });
+        else {
+          const course = await courses.get(action.courseId);
+          if (!course) throw Error("Unknown course");
+          await guides.update(id, {
+            courseId: course.id,
+            course: course.name,
+            term: course.term,
+          });
+        }
+        return;
+      }
       switch (action) {
         case "Open":
           await guides.update(id, { opened: Date.now() });
           break;
-        case "Move": {
-          const course = value && (await courses.get(value));
-          if (course)
-            await guides.update(id, {
-              courseId: course.id,
-              course: course.name,
-              term: course.term,
-            });
-          break;
-        }
         case "Duplicate":
           await guides.add({
             ...guide,
@@ -170,9 +171,6 @@ export async function applyGuideAction(
             opened: undefined,
             created: Date.now(),
           });
-          break;
-        case "Rename":
-          if (value) await guides.update(id, { title: value });
           break;
         case "Favorite":
           await guides.update(id, { favorite: !guide.favorite });

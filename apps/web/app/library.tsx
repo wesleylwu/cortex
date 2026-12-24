@@ -76,13 +76,8 @@ export function Library({ owner }: { owner: string }) {
   const trash = tab === "Trash";
   async function handleGuideAction(
     g: SavedGuide,
-    action: Action,
-    destination?: string,
+    action: Action | { courseId: string },
   ) {
-    const title =
-      action === "Rename"
-        ? window.prompt("Guide title", g.title)?.trim()
-        : undefined;
     if (
       action === "Delete permanently" &&
       !window.confirm("Permanently delete " + g.title + " and all versions?")
@@ -90,13 +85,26 @@ export function Library({ owner }: { owner: string }) {
       return;
     setError("");
     try {
-      await applyGuideAction(owner, g.id, action, destination ?? title);
+      if (action === "Rename") {
+        const title = window.prompt("Guide title", g.title)?.trim();
+        if (title) await applyGuideAction(owner, g.id, { title });
+      } else await applyGuideAction(owner, g.id, action);
     } catch {
       setError("Could not save changes. Check browser storage and try again.");
     }
   }
   const empty = { query: "", course: "", term: "", from: "", to: "" };
   const [filters, filter] = useState(empty);
+  useEffect(() => {
+    if (!snapshot) return;
+    if (filters.term && !snapshot.courses.some((c) => c.term === filters.term))
+      filter((current) => ({ ...current, term: "" }));
+    const course = snapshot.courses.find((c) => c.id === filters.course);
+    if (course && !trash) {
+      if (course.archived) setTab("Archived");
+      else if (tab === "Archived") setTab("All guides");
+    }
+  }, [snapshot, filters.course, filters.term, tab, trash]);
   const [sort, order] = useState("Newest");
   const [grid, toggleGrid] = useState(false);
   const query = filters.query.trim().toLowerCase();
@@ -323,7 +331,7 @@ export function Library({ owner }: { owner: string }) {
                             className="max-w-full"
                             value={g.courseId}
                             onChange={(e) =>
-                              handleGuideAction(g, "Move", e.target.value)
+                              handleGuideAction(g, { courseId: e.target.value })
                             }
                           >
                             {ranked.map((c) => (
@@ -370,7 +378,9 @@ export function Library({ owner }: { owner: string }) {
                 {home
                   ? items.length
                     ? "Nothing here yet. Check All guides or Archived."
-                    : "Create a course to organize your first guide."
+                    : courses.length
+                      ? "Your first saved guide will appear here."
+                      : "Create a course to organize your first guide."
                   : trash && !items.some((g) => g.trashed !== undefined)
                     ? "Trash is empty"
                     : items.length

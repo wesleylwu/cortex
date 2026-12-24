@@ -14,7 +14,7 @@ test("a new pilot has an empty personal library", async ({ page }) => {
   await enter(page);
 });
 
-async function seed(page: Page) {
+async function installFixture(page: Page) {
   const bundle = buildSync({
     entryPoints: ["app/library-store.ts"],
     bundle: true,
@@ -22,6 +22,10 @@ async function seed(page: Page) {
     globalName: "fixtureLibrary",
   });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
+}
+
+async function seed(page: Page) {
+  await installFixture(page);
   await page.evaluate(async (owner) => {
     const { saveGuide } = (
       window as Window &
@@ -250,9 +254,18 @@ test("resume moved work after restart and find archived courses", async ({
   await expect(
     page.getByRole("region", { name: "Study guides" }).getByRole("article"),
   ).toHaveCount(1);
+  await page.getByLabel("Term", { exact: true }).selectOption("Spring");
   await click("Edit Trees · Spring");
+  await page.getByLabel("Academic term").fill("Summer");
+  await click("Save course");
+  await expect(card).toContainText("Summer");
+  await click("Edit Trees · Summer");
   await expect(page.getByLabel("Course color")).toHaveValue("#123456");
   await click("Archive course");
+  await expect(
+    page.getByRole("button", { name: "Archived", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(card).toContainText("Trees");
   await click("Home");
   await expect(card).toHaveCount(0);
   await click("Archived");
@@ -264,13 +277,7 @@ test("Canvas imports match by origin, course ID and term independently of manual
 }) => {
   await enter(page);
   await seed(page);
-  const bundle = buildSync({
-    entryPoints: ["app/library-store.ts"],
-    bundle: true,
-    write: false,
-    globalName: "fixtureLibrary",
-  });
-  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  await installFixture(page);
   await page.evaluate(async (owner) => {
     const { saveGuide } = (
       window as unknown as {
