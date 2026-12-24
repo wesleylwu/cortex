@@ -202,7 +202,12 @@ export default function Home() {
             />
             <kbd>⌘ K</kbd>
           </label>
-          <small>Sample workspace</small>
+          <small>
+            Sample workspace ·{" "}
+            <a className="underline" href="/account">
+              Sign in
+            </a>
+          </small>
         </div>
         <main>
           <OfflineNotice />
