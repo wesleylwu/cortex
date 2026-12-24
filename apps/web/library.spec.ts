@@ -14,7 +14,7 @@ test("a new pilot has an empty personal library", async ({ page }) => {
   await enter(page);
 });
 
-async function seed(page: Page) {
+async function installFixture(page: Page) {
   const bundle = buildSync({
     entryPoints: ["app/library-store.ts"],
     bundle: true,
@@ -22,6 +22,10 @@ async function seed(page: Page) {
     globalName: "fixtureLibrary",
   });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
+}
+
+async function seed(page: Page) {
+  await installFixture(page);
   await page.evaluate(async (owner) => {
     const { saveGuide } = (
       window as Window &
@@ -211,4 +215,107 @@ test("failed writes are visible and leave saved titles intact", async ({
     page.getByRole("alert").filter({ hasText: "Could not save" }),
   ).toBeVisible();
   await expect(page.getByText("Dynamics")).toBeVisible();
+});
+
+test("resume moved work after restart and find archived courses", async ({
+  page,
+}) => {
+  await enter(page);
+  await seed(page);
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
+  await click("Forest ecology");
+  await click("Back to library");
+  await click("New course");
+  await page.getByLabel("Course name").fill("BIO");
+  await page.getByLabel("Academic term").fill("Spring");
+  await click("Save course");
+  const card = page
+    .getByRole("region", { name: "Study guides" })
+    .getByRole("article")
+    .filter({ hasText: "Forest ecology" });
+  await card.getByLabel("Move guide").selectOption({ label: "BIO · Spring" });
+  await expect(card).toContainText("Spring");
+  await click("Edit BIO · Spring");
+  await page.getByLabel("Course name").fill("Trees");
+  await page.getByLabel("Course color").fill("#123456");
+  await click("Save course");
+  await page.reload();
+  await click("Open library");
+  await click("Home");
+  await expect(
+    page
+      .getByRole("region", { name: "Study guides" })
+      .getByRole("article")
+      .first(),
+  ).toContainText("Forest ecology");
+  await expect(card).toContainText("42%");
+  await click("Trees · Spring");
+  await expect(
+    page.getByRole("region", { name: "Study guides" }).getByRole("article"),
+  ).toHaveCount(1);
+  await page.getByLabel("Term", { exact: true }).selectOption("Spring");
+  await click("Edit Trees · Spring");
+  await page.getByLabel("Academic term").fill("Summer");
+  await click("Save course");
+  await expect(card).toContainText("Summer");
+  await click("Edit Trees · Summer");
+  await expect(page.getByLabel("Course color")).toHaveValue("#123456");
+  await click("Archive course");
+  await expect(
+    page.getByRole("button", { name: "Archived", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(card).toContainText("Trees");
+  await click("Home");
+  await expect(card).toHaveCount(0);
+  await click("Archived");
+  await expect(card).toContainText("Trees");
+});
+
+test("Canvas imports match by origin, course ID and term independently of manual courses", async ({
+  page,
+}) => {
+  await enter(page);
+  await seed(page);
+  await installFixture(page);
+  await page.evaluate(async (owner) => {
+    const { saveGuide } = (
+      window as unknown as {
+        fixtureLibrary: typeof import("./app/library-store");
+      }
+    ).fixtureLibrary;
+    for (const [id, host, courseId, term] of [
+      ["c", "north", "1", "Fall"],
+      ["d", "north", "1", "Fall"],
+      ["e", "south", "1", "Fall"],
+      ["f", "north", "2", "Fall"],
+      ["g", "north", "1", "Winter"],
+    ]) {
+      await saveGuide(owner, {
+        id,
+        title: "Import " + id,
+        course: "BIO",
+        term,
+        progress: 0,
+        created: Date.now() + id.charCodeAt(0),
+        versions: [{ content: "Notes", citations: [] }],
+        canvas: { origin: "https://" + host + ".example.org", courseId },
+      });
+    }
+  }, pilots.ada);
+  await page.reload();
+  await page.getByText("Open library").click();
+  await expect(
+    page.getByLabel("Course", { exact: true }).locator("option"),
+  ).toHaveCount(7);
+  await page
+    .getByRole("button", {
+      name: "BIO · Fall · north.example.org #1",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+    "Import d",
+    "Import c",
+  ]);
 });
