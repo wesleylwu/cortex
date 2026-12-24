@@ -127,6 +127,7 @@ svg {
   justify-content: space-between;
 }
 .toolbar label,
+.library-filters input,
 select,
 kbd {
   padding: 10px 14px;
@@ -199,7 +200,30 @@ article header {
   border-color: #e86a6a;
 }
 select {
-  margin-bottom: 14px;
+  appearance: none;
+  padding-right: 38px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 19px center, right 14px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+    padding-right: 14px;
+  }
+}
+.library-filters label {
+  display: grid;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.library-filters :is(select, input, button) {
+  height: 44px;
+  min-width: 0;
 }
 li {
   display: grid;
@@ -258,7 +282,7 @@ li .meter {
 }
 .modal select {
   margin: 0;
-  padding: 5px 9px;
+  padding: 5px 38px 5px 9px;
   border-radius: 8px;
 }
 :focus-visible {
@@ -482,5 +506,18 @@ article header button:hover {
   }
   article header {
     font-size: 13px;
+  }
+}
+
+@media (max-width: 760px) {
+  .library-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .library-filters input {
+    padding-inline: 7px;
+  }
+  .library-filters button {
+    grid-column: 1 / -1;
   }
 }

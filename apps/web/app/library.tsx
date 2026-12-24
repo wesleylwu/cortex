@@ -120,9 +120,9 @@ export function Library({ owner }: { owner: string }) {
             value={filters.query}
             onChange={(e) => filter({ ...filters, query: e.target.value })}
           />
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="library-filters flex flex-wrap items-end gap-3">
             {(["course", "term"] as const).map((key) => (
-              <label className="grid capitalize" key={key}>
+              <label className="capitalize" key={key}>
                 {key}
                 <select
                   aria-label={key === "course" ? "Course" : "Term"}
@@ -144,7 +144,6 @@ export function Library({ owner }: { owner: string }) {
               <label key={key}>
                 Created {key}
                 <input
-                  className="block border p-2 rounded-lg"
                   type="date"
                   value={filters[key]}
                   onChange={(e) =>
