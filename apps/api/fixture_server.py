@@ -10,6 +10,8 @@ import main
 
 def respond(request, timeout):
     prompt = json.loads(json.loads(request.data)["contents"][0]["parts"][0]["text"])
+    if prompt["settings"]["instructions"] == "Simulate provider timeout":
+        raise TimeoutError()
     assert prompt["settings"]["instructions"] == "Focus on light"
     sections = []
     for index, passage in prompt["passages"].items():

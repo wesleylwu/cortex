@@ -1,5 +1,6 @@
 """Loopback-only development adapter for the practice course and consented public PDF text."""
 
+import secrets
 import json
 import os
 import re
@@ -188,6 +189,18 @@ def pdf_guide(data: PdfRequest, request: Request) -> Draft:
     origin = request.headers.get("origin", "")
     if not re.fullmatch(r"chrome-extension://[a-p]{32}", origin):
         raise HTTPException(403, "Use the Cortex extension.")
+    return generate_pages(data)
+
+
+@app.post("/web/generate")
+def website(data: PdfRequest, request: Request) -> Draft:
+    secret = os.environ.get("CORTEX_WEB_SECRET")
+    if not secret or not secrets.compare_digest(request.headers.get("authorization", ""), "Bearer " + secret):
+        raise HTTPException(403, "Use the signed-in website.")
+    return generate_pages(data)
+
+
+def generate_pages(data: PdfRequest) -> Draft:
     if not data.consent or not data.public_or_synthetic:
         raise HTTPException(403, "Confirm that the text is public or synthetic and may be sent.")
     if len({(p.document, p.page) for p in data.pages}) != len(data.pages):
