@@ -40,7 +40,7 @@ function load(key: string): Draft {
 
 type Props = {
   owner: string;
-  token: string;
+  generation: ReturnType<typeof useGeneration>;
   courses: Course[];
   initial: string;
   close: (id?: string) => void;
@@ -84,7 +84,7 @@ export function Creator(props: Props) {
 
 function Editor({
   owner,
-  token,
+  generation,
   close,
   storageKey,
   course,
@@ -194,85 +194,27 @@ function Editor({
     oversized ||
     !title.trim() ||
     (gaps && !omissionsAccepted) ||
-    (ai && !sendingApproved);
+    (ai && (!sendingApproved || generation.pending || generation.blocked));
   async function save() {
     if (blocked || busy) return;
     approveSending(false);
     fail("");
     run(true);
     try {
-      let sections;
-      if (ai) {
-        const response = await fetch("/api/generate", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + token,
-            "Content-Type": "application/json",
-          },
-          body: payload,
-          redirect: "error",
-          signal: controller.current.signal,
-        });
-        if (!response.ok) throw Error();
-        sections = verifiedSections(await response.json(), parts, settings);
-      } else sections = outline(parts, settings);
-      const id = crypto.randomUUID();
-      const notesHash = await fingerprint(
-        new TextEncoder().encode(notes.trim()),
-      );
-      if (controller.current.signal.aborted) return;
-      const blocks = sections.map((s) =>
-        [
-          s.title,
-          s.text,
-          s.supplement && "Supplemental context · " + s.supplement,
-          s.practice?.question,
-          s.practice?.answer,
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      );
-      const assigned = await saveGuide(owner, {
-        id,
-        title: title.trim(),
-        courseId: course?.id,
-        course: course?.name ?? "Independent study",
-        term: course?.term ?? "Personal",
+      const job = {
+        id: crypto.randomUUID(),
+        draft,
+        course,
+        parts,
+        storageKey,
         created: Date.now(),
-        progress: 0,
-        versions: [
-          {
-            sections: blocks,
-            content: blocks.join("\n\n"),
-            citations: sections.flatMap((s, section) =>
-              s.citations.map((c) => {
-                const hash =
-                  files.find((f) => f.key === c.source.id)?.fingerprint ??
-                  notesHash;
-                return {
-                  section,
-                  claim: ai ? s.text : s.title,
-                  sourceId: c.source.id === "notes" ? id : c.source.id,
-                  name: c.source.title,
-                  revision: hash.slice(0, 12),
-                  fingerprint: hash,
-                  page: c.source.id === "notes" ? undefined : c.page,
-                  excerpt: c.excerpt,
-                };
-              }),
-            ),
-          },
-        ],
-      });
-      if (!course) {
-        const key = JSON.stringify(["creation", owner, assigned]);
-        try {
-          localStorage.setItem(key, JSON.stringify(draft));
-          localStorage.removeItem(storageKey);
-        } catch {
-          // Keep the original draft if storage is full.
-        }
+      };
+      if (ai) {
+        await generation.submit(job, payload);
+        return;
       }
+      await storeGuide(owner, job, outline(parts, settings), false);
+      const id = job.id;
       close(id);
     } catch (error) {
       fail(
@@ -434,9 +376,12 @@ function Editor({
           <p>
             Google Gemini via Cortex · Free-tier tests only. Paid keys may incur
             charges. Google may retain and review free-tier inputs and outputs
-            for product improvement. Cortex processes the request without saving
-            it on the server. The guide stays on this device.
+            for product improvement. Cortex keeps submitted material until
+            completion, cancellation or one hour, and the result for up to 24
+            hours. Reopen this library on this device within 24 hours to save
+            it.
           </p>
+          <p>One job · {generation.allowance}</p>
           <p>
             Cortex verifies your session. Only the numbered text, locations and
             settings below go to Google. Check for identifying text. Quote
@@ -479,4 +424,246 @@ function Editor({
       </Button>
     </fieldset>
   );
+}
+
+type Job = {
+  id: string;
+  draft: Draft;
+  course?: Course;
+  parts: ReturnType<typeof inputs>;
+  storageKey: string;
+  created: number;
+};
+
+async function storeGuide(
+  owner: string,
+  job: Job,
+  sections: ReturnType<typeof outline>,
+  ai: boolean,
+) {
+  const { id, draft, course, storageKey } = job;
+  const { notes, title, files } = draft;
+  const notesHash = await fingerprint(new TextEncoder().encode(notes.trim()));
+
+  const blocks = sections.map((s) =>
+    [
+      s.title,
+      s.text,
+      s.supplement && "Supplemental context · " + s.supplement,
+      s.practice?.question,
+      s.practice?.answer,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+  const assigned = await saveGuide(owner, {
+    id,
+    title: title.trim(),
+    courseId: course?.id,
+    course: course?.name ?? "Independent study",
+    term: course?.term ?? "Personal",
+    created: job.created,
+    progress: 0,
+    versions: [
+      {
+        sections: blocks,
+        content: blocks.join("\n\n"),
+        citations: sections.flatMap((s, section) =>
+          s.citations.map((c) => {
+            const hash =
+              files.find((f) => f.key === c.source.id)?.fingerprint ??
+              notesHash;
+            return {
+              section,
+              claim: ai ? s.text : s.title,
+              sourceId: c.source.id === "notes" ? id : c.source.id,
+              name: c.source.title,
+              revision: hash.slice(0, 12),
+              fingerprint: hash,
+              page: c.source.id === "notes" ? undefined : c.page,
+              excerpt: c.excerpt,
+            };
+          }),
+        ),
+      },
+    ],
+  });
+  if (!course && localStorage.getItem(storageKey) === JSON.stringify(draft)) {
+    const key = JSON.stringify(["creation", owner, assigned]);
+    try {
+      localStorage.setItem(key, JSON.stringify(draft));
+      localStorage.removeItem(storageKey);
+    } catch {
+      // Keep the original draft if storage is full.
+    }
+  }
+}
+
+type Usage = { used: number; limit: number; blocked: boolean; reset: number };
+export function useGeneration(
+  owner: string,
+  token: string,
+  open: (id: string) => void,
+) {
+  const key = "generation:" + owner;
+  const [pending, setPending] = useState<Job | null>(() =>
+    JSON.parse(localStorage.getItem(key) ?? "null"),
+  );
+  const [usage, setUsage] = useState<Usage>();
+  const [message, notify] = useState("");
+  const [error, fail] = useState("");
+  const [cancel, setCancel] = useState(false);
+  const headers = { Authorization: "Bearer " + token };
+  useEffect(() => {
+    const controller = new AbortController();
+    async function refresh() {
+      try {
+        const response = await fetch("/api/generate?usage", {
+          headers,
+          signal: controller.signal,
+        });
+        if (response.ok) setUsage(await response.json());
+      } catch {
+        /* Offline outlines remain available. */
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [token, pending]);
+
+  function clear(job: Job) {
+    if (JSON.parse(localStorage.getItem(key) ?? "null")?.id === job.id)
+      localStorage.removeItem(key);
+    setPending(null);
+    setCancel(false);
+  }
+
+  async function submit(job: Job, payload: string) {
+    fail("");
+    notify("Preparing guide…");
+    localStorage.setItem(key, JSON.stringify(job));
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Type": "application/json",
+          "x-job": job.id,
+        },
+        body: payload,
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+      });
+      if (response.status >= 400 && response.status < 500) {
+        clear(job);
+        notify("");
+        fail(
+          response.status === 429
+            ? "Generation limit reached. Try after reset."
+            : "Generation failed. Review your selection and sign-in.",
+        );
+        return;
+      }
+    } catch {
+      /* Check for acceptance before inviting a new submission. */
+    }
+    setPending(job);
+  }
+
+  useEffect(() => {
+    if (!pending) return;
+    const job = pending;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const response = await fetch("/api/generate?status", {
+          method: cancel ? "PATCH" : "GET",
+          headers: { ...headers, "x-job": job.id },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (stopped) return;
+        if (response.status === 404 || Date.now() - job.created > 86400000) {
+          clear(job);
+          notify("");
+          fail("Generation failed or expired. Review and submit again.");
+          return;
+        }
+        if (!response.ok) throw Error();
+        const { state, result } = await response.json();
+        if (stopped) return;
+        fail("");
+        if (state === "ready") {
+          const sections = verifiedSections(
+            result,
+            job.parts,
+            job.draft.settings,
+          );
+          await storeGuide(owner, job, sections, true);
+          if (stopped) return;
+          clear(job);
+          notify("Guide ready · " + job.draft.title);
+          open(job.id);
+          return;
+        }
+        if (
+          state === "cancelled" ||
+          state === "failed" ||
+          state === "expired"
+        ) {
+          clear(job);
+          notify(state === "cancelled" ? "Generation cancelled." : "");
+          if (state !== "cancelled")
+            fail(
+              "Generation failed or expired. Review and try again or save offline.",
+            );
+          return;
+        }
+        notify(
+          state === "verifying"
+            ? "Verifying citations…"
+            : state === "generating"
+              ? "Generating guide…"
+              : "Preparing guide…",
+        );
+      } catch (e) {
+        if (stopped) return;
+        if (e instanceof CitationError) {
+          clear(job);
+          notify("");
+          fail("Generation failed. " + e.message);
+          return;
+        }
+        fail(
+          "Cannot retrieve or save guide. Check connection and device storage. Retrying…",
+        );
+      }
+      timer = setTimeout(poll, 750);
+    }
+    poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [pending, cancel, token]);
+  return {
+    pending: !!pending,
+    submit,
+    message,
+    error,
+    cancel: () => setCancel(true),
+    blocked: usage && (usage.blocked || usage.used >= usage.limit),
+    allowance: usage
+      ? (usage.blocked ? "Service limit reached · " : "") +
+        usage.used +
+        " of " +
+        usage.limit +
+        " daily jobs used · resets " +
+        new Date(usage.reset * 1000).toLocaleString()
+      : "Checking daily limits…",
+  };
 }

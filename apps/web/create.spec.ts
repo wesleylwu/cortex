@@ -181,6 +181,9 @@ test("reject bad evidence and flag a real quote contradicting the claim", async 
   page,
 }) => {
   await start(page);
+  await page.route("**/api/generate", (route) =>
+    route.fulfill({ status: 202, json: { state: "preparing" } }),
+  );
   const excerpt = "Shade reduces growth.";
   await page.getByLabel("Paste notes").fill(excerpt);
   await page.getByLabel("Generation mode").selectOption("ai");
@@ -188,13 +191,16 @@ test("reject bad evidence and flag a real quote contradicting the claim", async 
     evidence: { passage: number | string; excerpt: string }[],
   ) => {
     await page.route(
-      "**/api/generate",
+      "**/api/generate?status",
       (route) =>
         route.fulfill({
           json: {
-            sections: [
-              { title: "Growth", text: "Shade increases growth.", evidence },
-            ],
+            state: "ready",
+            result: {
+              sections: [
+                { title: "Growth", text: "Shade increases growth.", evidence },
+              ],
+            },
           },
         }),
       { times: 1 },
@@ -231,17 +237,26 @@ test("report a selected page missing from otherwise genuine evidence", async ({
   await expect(page.getByLabel(/reading.pdf · Page 2/)).toBeChecked();
   await page.getByLabel("Generation mode").selectOption("ai");
   await page.route("**/api/generate", (route) =>
+    route.fulfill({ status: 202, json: { state: "preparing" } }),
+  );
+  await page.route("**/api/generate?status", (route) =>
     route.fulfill({
       json: {
-        sections: [
-          {
-            title: "Stacks",
-            text: "Stacks are called grana.",
-            evidence: [
-              { passage: 0, excerpt: "Stacks of thylakoids are called grana." },
-            ],
-          },
-        ],
+        state: "ready",
+        result: {
+          sections: [
+            {
+              title: "Stacks",
+              text: "Stacks are called grana.",
+              evidence: [
+                {
+                  passage: 0,
+                  excerpt: "Stacks of thylakoids are called grana.",
+                },
+              ],
+            },
+          ],
+        },
       },
     }),
   );
@@ -250,4 +265,41 @@ test("report a selected page missing from otherwise genuine evidence", async ({
   await expect(
     page.getByRole("alert").filter({ hasText: /Incomplete source coverage/ }),
   ).toBeVisible();
+});
+
+test("accepted generation survives closing Chrome and saves once", async ({
+  baseURL,
+}, info) => {
+  const launch = () =>
+    chromium.launchPersistentContext(info.outputPath("jobs"), {
+      channel: "chrome",
+      baseURL,
+    });
+  let context = await launch();
+  try {
+    const page = await context.newPage();
+    await start(page);
+    await page.getByLabel("Paste notes").fill("Synthetic sunlight.");
+    await page.getByLabel("Generation mode").selectOption("ai");
+    await page
+      .getByRole("textbox", { name: "Instructions" })
+      .fill("Delay fixture");
+    await page.getByLabel(/I confirm/).check();
+    await page.getByText("Generate with Gemini").click();
+    await expect(page.getByText(/Generating guide/)).toBeVisible();
+    await context.close();
+    context = await launch();
+    const back = await context.newPage();
+    await back.goto("/account");
+    await back.getByText("Open library").click();
+    await expect(back.getByText(/Guide ready/)).toBeVisible();
+    await back.reload();
+    await back.getByText("Open library").click();
+    await back
+      .getByRole("button", { name: "Study guide", exact: true })
+      .click();
+    await expect(back.getByText("Citations")).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

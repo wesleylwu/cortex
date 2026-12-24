@@ -84,3 +84,26 @@ The reader saves your place on this device when scrolling stops. Choose
 **Understood** or **Needs review** separately for each section. Each guide
 version keeps its own progress. Older guides without saved section boundaries
 appear as one section.
+
+## Background generation
+
+Run one FastAPI process with one worker. Accepted website jobs continue
+after Chrome closes and resume when the API restarts. Reopen the same
+account's library in the same browser profile within 24 hours. It keeps
+a local copy of the selection for citation checks until it processes the
+outcome. Reconnect files if collection stopped before submission.
+
+FastAPI stores jobs in SQLite under ~/.cortex (override with CORTEX_JOB_DIR).
+Use private persistent storage. Processing text and intermediate drafts
+are removed on success, failure, cancellation or expiry after one hour.
+Results expire 24 hours after submission. The running worker sweeps expired
+data and drops job identifiers and submission digests after seven days.
+Cancellation discards late responses but cannot recall a provider request.
+
+CORTEX_DAILY_JOBS defaults to 10 accepted jobs per account. CORTEX_DAILY_CALLS
+defaults to 100 provider attempts across the website and extension combined.
+Both reset at midnight UTC. Set the call cap to zero to disable provider use.
+One retry is allowed for provider gateway errors. A crash before checkpointing
+a response can repeat a provider call. Each attempt consumes global capacity,
+while each job consumes one account slot. Use a free-tier project with billing
+disabled. The call cap limits volume and does not guarantee a dollar amount.

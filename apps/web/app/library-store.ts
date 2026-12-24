@@ -114,6 +114,8 @@ export async function saveGuide(owner: string, guide: SavedGuide) {
   const { db, guides, courses } = openLibrary(owner);
   try {
     return await db.transaction("rw", guides, courses, async () => {
+      const existing = await guides.get(guide.id);
+      if (existing) return existing.courseId;
       const courseId = await assignCourse(courses, guide);
       await guides.add({ ...guide, courseId });
       return courseId;

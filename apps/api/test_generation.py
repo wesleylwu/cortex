@@ -115,7 +115,7 @@ class PdfGeneration(unittest.TestCase):
 
     def test_website_requires_server_credentials_and_approved_material(self):
         from starlette.requests import Request
-        authorized = Request({"type": "http", "headers": [(b"authorization", b"Bearer test")]})
+        authorized = Request({"type": "http", "headers": [(b"authorization", b"Bearer test"), (b"x-owner", b"alice")]})
         with patch.dict(os.environ, CORTEX_WEB_SECRET="test"), patch.object(main, "generate") as provider:
             for request, data in [
                 (self.request, self.data),
