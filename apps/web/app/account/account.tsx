@@ -1,0 +1,282 @@
+"use client";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import { Button } from "../button";
+
+type Profile = { school: string; term: string };
+type Account = { email: string; profile: Profile | null };
+let client: SupabaseClient | undefined;
+
+export default function AccountPage() {
+  const [auth, setAuth] = useState<SupabaseClient>();
+  const [token, setToken] = useState<string | null>();
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) {
+      setMessage("Pilot sign-in is not configured.");
+      return;
+    }
+    client ??= createClient(url, key, {
+      auth: { flowType: "pkce", detectSessionInUrl: false },
+    });
+    const params = new URLSearchParams(location.search);
+    const code = params.get("code");
+    const expired = "This link expired or is invalid. Please sign in again.";
+    if (
+      code ||
+      params.has("error") ||
+      new URLSearchParams(location.hash.slice(1)).has("error")
+    ) {
+      history.replaceState(null, "", "/account");
+      if (code)
+        client.auth.exchangeCodeForSession(code).then(({ error }) => {
+          if (error) setMessage(expired);
+        });
+      else setMessage(expired);
+    }
+    setAuth(client);
+    const { data } = client.auth.onAuthStateChange((_, session) =>
+      setToken(session?.access_token ?? null),
+    );
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return (
+    <main className="max-w-lg! pt-[10vh]!">
+      <a href="/" className="text-xl font-bold">
+        cortex
+      </a>
+      <article className="mt-6 p-6 grid gap-5">
+        {message && <p role="status">{message}</p>}
+        {auth &&
+          (token === undefined ? (
+            <p>Checking your session…</p>
+          ) : token ? (
+            <Workspace
+              key={token}
+              token={token}
+              auth={auth}
+              notify={setMessage}
+            />
+          ) : (
+            <>
+              <h1>Sign in to Cortex</h1>
+              <p>Private pilot · Use your invited email address.</p>
+              <Button
+                onClick={async () => {
+                  const { error } = await auth.auth.signInWithOAuth({
+                    provider: "google",
+                    options: { redirectTo: location.origin + "/account" },
+                  });
+                  if (error) setMessage("Google sign-in failed. Try again.");
+                }}
+              >
+                Continue with Google
+              </Button>
+              <form
+                className="grid gap-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const email = String(
+                    new FormData(e.currentTarget).get("email"),
+                  ).trim();
+                  const { error } = await auth.auth.signInWithOtp({
+                    email,
+                    options: {
+                      shouldCreateUser: false,
+                      emailRedirectTo: location.origin + "/account",
+                    },
+                  });
+                  setMessage(
+                    error
+                      ? "Could not send a link. Check your invitation and try again."
+                      : "Check your email and open the link in this browser.",
+                  );
+                }}
+              >
+                <label>
+                  Email address
+                  <input
+                    className="block w-full border rounded-lg p-3"
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    required
+                  />
+                </label>
+                <Button variant="ghost">Send magic link</Button>
+              </form>
+            </>
+          ))}
+      </article>
+      <a href="/" className="inline-block mt-5 underline">
+        Explore the separate sample workspace
+      </a>
+    </main>
+  );
+}
+
+function Workspace({
+  token,
+  auth,
+  notify,
+}: {
+  token: string;
+  auth: SupabaseClient;
+  notify: (message: string) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  async function remove() {
+    try {
+      const response = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!response.ok) throw Error();
+      setAccount(undefined);
+      notify("Your account was deleted.");
+      await signOut();
+    } catch {
+      setError("Could not confirm deletion. Reload to check your account.");
+    }
+  }
+  const [account, setAccount] = useState<Account>();
+  const [error, setError] = useState("");
+  async function signOut() {
+    const { error } = await auth.auth.signOut({ scope: "local" });
+    if (error) setError("Sign-out failed. Reconnect and try again.");
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const response = await fetch("/api/account", {
+        headers: { Authorization: "Bearer " + token },
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (response.status === 403 || response.status === 401) {
+        notify(
+          response.status === 403
+            ? "This account is not invited to the pilot."
+            : "Session expired. Sign in again.",
+        );
+        await signOut();
+        return;
+      }
+      if (!response.ok) throw Error();
+      setAccount(await response.json());
+    }
+    load().catch(() => {
+      if (!controller.signal.aborted)
+        setError("Could not load your account. Reload to retry.");
+    });
+    return () => controller.abort();
+  }, [token]);
+  async function save(profile: Profile) {
+    const { error } = await auth.auth.updateUser({ data: { cortex: profile } });
+    if (error) setError("Could not save setup. Try again.");
+    else if (account) setAccount({ ...account, profile });
+  }
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {!account && !error && <p>Checking pilot access…</p>}
+      {account && (
+        <>
+          <p className="break-all">{account.email}</p>
+          {account.profile ? (
+            <>
+              <h1>Get started</h1>
+              <p>
+                {[account.profile.school, account.profile.term]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <section>
+                <h3>Start with a PDF</h3>
+                <p>
+                  Save a course PDF to your device. Website uploads are coming
+                  soon and will work without the extension.
+                </p>
+              </section>
+              <section>
+                <h3>Set up Chrome</h3>
+                <p>
+                  Install the Cortex extension in Chrome. On your UCR Canvas
+                  Modules page, choose Study with Cortex and select materials.
+                  Open the side panel to review your selection.
+                </p>
+              </section>
+            </>
+          ) : (
+            <Setup save={save} />
+          )}
+        </>
+      )}
+      <Button variant="ghost" onClick={signOut}>
+        Sign out
+      </Button>
+      {account &&
+        (confirming ? (
+          <section className="grid gap-3">
+            <p>
+              Delete {account.email} and its setup permanently? This cannot be
+              undone.
+            </p>
+            <Button onClick={remove}>Delete permanently</Button>
+            <Button variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </section>
+        ) : (
+          <Button variant="ghost" onClick={() => setConfirming(true)}>
+            Delete account
+          </Button>
+        ))}
+    </>
+  );
+}
+
+function Setup({ save }: { save: (profile: Profile) => void }) {
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        save({
+          school: String(data.get("school")).trim(),
+          term: String(data.get("term")).trim(),
+        });
+      }}
+    >
+      <h1>Welcome to Cortex</h1>
+      <p>Both fields are optional.</p>
+      <label>
+        School
+        <input
+          className="block w-full border rounded-lg p-3"
+          name="school"
+          maxLength={120}
+        />
+      </label>
+      <label>
+        Academic term
+        <input
+          className="block w-full border rounded-lg p-3"
+          name="term"
+          maxLength={80}
+        />
+      </label>
+      <Button>Save and continue</Button>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => save({ school: "", term: "" })}
+      >
+        Skip setup
+      </Button>
+    </form>
+  );
+}
