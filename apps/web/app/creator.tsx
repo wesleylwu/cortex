@@ -4,17 +4,20 @@ import {
   type ResourceReview,
   type DocumentRef,
 } from "./materials";
+import type { Transfer } from "../../extension/canvas/transfer";
 import { GuideSettings } from "./guide-settings";
 import type { Result } from "../../extension/extraction/types";
 import { useEffect, useRef, useState } from "react";
 import { defaults, type Settings } from "../../extension/canvas/panel";
 import {
   CitationError,
+  hasOmissions,
+  exceedsLimit,
   inputs,
   outline,
   verifiedSections,
 } from "../../extension/components/composition";
-import { saveGuide, type Course } from "./library-store";
+import { defaultColor, saveGuide, type Course } from "./library-store";
 import { courseLabel } from "./courses";
 import { Button } from "./button";
 
@@ -38,7 +41,80 @@ function load(key: string): Draft {
       };
 }
 
+export type CanvasDraft = {
+  id: string;
+  course: Course;
+  draft: Draft;
+  results: Record<string, ResourceReview>;
+};
+
+export async function prepareCanvas(data: Transfer): Promise<CanvasDraft> {
+  const results: Record<string, ResourceReview> = {};
+  const files = await Promise.all(
+    data.materials.map(async ({ name, url, issue, passages }) => {
+      const key = crypto.randomUUID();
+      results[key] = { issue, passages };
+      return {
+        key,
+        name,
+        url,
+        fingerprint: await fingerprint(
+          new TextEncoder().encode(JSON.stringify(passages)),
+        ),
+      };
+    }),
+  );
+  return {
+    id: crypto.randomUUID(),
+    course: {
+      id: "",
+      name: "UCR · " + data.courseId,
+      term: "Canvas",
+      color: defaultColor,
+      canvas: { origin: "https://elearn.ucr.edu", courseId: data.courseId },
+    },
+    draft: {
+      files,
+      settings: data.settings,
+      excluded: [],
+      notes: "",
+      title: "UCR · " + data.courseId + " study guide",
+    },
+    results,
+  };
+}
+
+function documentsFor(
+  files: DocumentRef[],
+  results: Record<string, ResourceReview>,
+): Result[] {
+  return files.map((f, i) => ({
+    ...results[f.key],
+    source: {
+      key: f.key,
+      title: i + 1 + " · " + f.name,
+      kind: "file",
+      href: "",
+    },
+    passages: results[f.key]?.passages ?? [],
+  }));
+}
+export async function quickOutline(
+  owner: string,
+  { id, course, draft, results }: CanvasDraft,
+) {
+  const parts = inputs(documentsFor(draft.files, results));
+  if (!parts.length) throw Error();
+  await storeGuide(
+    owner,
+    { id, course, draft, parts, created: Date.now(), storageKey: "" },
+    outline(parts, draft.settings),
+    false,
+  );
+}
+
 type Props = {
+  canvas?: CanvasDraft;
   owner: string;
   generation: ReturnType<typeof useGeneration>;
   courses: Course[];
@@ -53,25 +129,29 @@ export function Creator(props: Props) {
   const [selected, select] = useState(
     courses.find((c) => c.id === initial)?.id ?? independent?.id ?? "",
   );
-  const course = courses.find((c) => c.id === selected);
+  const course = props.canvas?.course ?? courses.find((c) => c.id === selected);
   const storageKey = JSON.stringify(["creation", owner, course?.id]);
   return (
     <div className="grid gap-4">
       <h2>Create study guide</h2>
-      <label>
-        Course{" "}
-        <select
-          value={course?.id ?? ""}
-          onChange={(e) => select(e.target.value)}
-        >
-          {!independent && <option value="">Independent study</option>}
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {courseLabel(c)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {props.canvas ? (
+        <p>{courseLabel(props.canvas.course)}</p>
+      ) : (
+        <label>
+          Course{" "}
+          <select
+            value={course?.id ?? ""}
+            onChange={(e) => select(e.target.value)}
+          >
+            {!independent && <option value="">Independent study</option>}
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {courseLabel(c)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <Editor
         key={storageKey}
         {...props}
@@ -83,16 +163,19 @@ export function Creator(props: Props) {
 }
 
 function Editor({
+  canvas,
   owner,
   generation,
   close,
   storageKey,
   course,
 }: Props & { storageKey: string; course?: Course }) {
-  const [draft, set] = useState(() => load(storageKey));
+  const [draft, set] = useState(() => canvas?.draft ?? load(storageKey));
   const [error, fail] = useState("");
   const [busy, run] = useState(false);
-  const [results, review] = useState<Record<string, ResourceReview>>({});
+  const [results, review] = useState<Record<string, ResourceReview>>(
+    canvas?.results ?? {},
+  );
   const [ai, mode] = useState(false);
   const [omissionsAccepted, acceptOmissions] = useState(false);
   const [sendingApproved, approveSending] = useState(false);
@@ -145,21 +228,13 @@ function Editor({
     set(next);
     fail("");
     try {
+      if (canvas) return;
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       fail("Draft could not be saved on this device.");
     }
   }
-  const documents: Result[] = files.map((f, i) => ({
-    ...results[f.key],
-    source: {
-      key: f.key,
-      title: i + 1 + " · " + f.name,
-      kind: "file",
-      href: "",
-    },
-    passages: results[f.key]?.passages ?? [],
-  }));
+  const documents = documentsFor(files, results);
   const all = inputs([
     ...documents,
     {
@@ -171,13 +246,7 @@ function Editor({
   const parts = all.filter(
     (p) => !excluded.includes(p.key) && !tooShort(p.text),
   );
-  const gaps =
-    parts.length !== all.length ||
-    documents.some(
-      (d) =>
-        !d.passages.length ||
-        d.passages.some((p) => p.warning || !p.text.trim()),
-    );
+  const gaps = parts.length !== all.length || hasOmissions(documents);
   const payload = JSON.stringify(
     {
       settings,
@@ -193,7 +262,7 @@ function Editor({
     2,
   );
   const chars = parts.reduce((n, p) => n + p.text.length, 0);
-  const oversized = chars > 60000 || parts.length > 30;
+  const oversized = exceedsLimit(chars, parts.length);
   const blocked =
     !chars ||
     oversized ||
@@ -245,7 +314,16 @@ function Editor({
           onChange={(e) => edit({ title: e.target.value })}
         />
       </label>
-      <p>Drafts stay on this device. Reconnect PDFs after leaving this page.</p>
+      {canvas ? (
+        <p>
+          Canvas materials stay in this tab until you save or approve
+          generation.
+        </p>
+      ) : (
+        <p>
+          Drafts stay on this device. Reconnect PDFs after leaving this page.
+        </p>
+      )}
       <label>
         Choose PDFs{" "}
         <input
@@ -284,7 +362,7 @@ function Editor({
               </button>
             </div>
             {result?.issue && <p>{result.issue}</p>}
-            {!result?.passages.length && (
+            {!canvas?.results[f.key] && !result?.passages.length && (
               <label>
                 Reconnect {i + 1} · {f.name}{" "}
                 <input
@@ -464,7 +542,8 @@ async function storeGuide(
   const assigned = await saveGuide(owner, {
     id,
     title: title.trim(),
-    courseId: course?.id,
+    courseId: course?.id || undefined,
+    canvas: course?.canvas,
     course: course?.name ?? "Independent study",
     term: course?.term ?? "Personal",
     created: job.created,
@@ -475,9 +554,9 @@ async function storeGuide(
         content: blocks.join("\n\n"),
         citations: sections.flatMap((s, section) =>
           s.citations.map((c) => {
-            const hash =
-              files.find((f) => f.key === c.source.id)?.fingerprint ??
-              notesHash;
+            const file = files.find((f) => f.key === c.source.id);
+            const hash = file?.fingerprint ?? notesHash;
+            const slide = c.location.startsWith("Slide ");
             return {
               section,
               claim: ai ? s.text : s.title,
@@ -485,7 +564,9 @@ async function storeGuide(
               name: c.source.title,
               revision: hash.slice(0, 12),
               fingerprint: hash,
-              page: c.source.id === "notes" ? undefined : c.page,
+              url: file?.url,
+              slide: slide ? c.page : undefined,
+              page: c.location.startsWith("Page ") ? c.page : undefined,
               excerpt: c.excerpt,
             };
           }),

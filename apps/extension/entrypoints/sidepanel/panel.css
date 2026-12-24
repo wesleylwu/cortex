@@ -264,3 +264,18 @@ p {
   padding: 12px;
   border-radius: 10px;
 }
+.generation button {
+  display: block;
+  margin-top: 10px;
+  width: 100%;
+}
+.generation button:last-of-type {
+  color: white;
+  background: var(--red);
+  padding: 12px;
+  border-radius: 10px;
+}
+.generation button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

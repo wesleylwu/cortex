@@ -82,7 +82,6 @@ try {
   );
   await panel.getByText("Extract content").click();
   await panel.getByText("Extract again").waitFor();
-  console.log(await panel.locator(".extraction").innerText());
   assert.equal(await panel.locator(".source").count(), 4);
   while (await panel.locator(".source:not([open]) summary").count())
     await panel.locator(".source:not([open]) summary").first().click();

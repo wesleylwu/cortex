@@ -1,6 +1,7 @@
 "use client";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import { prepareCanvas, quickOutline, type CanvasDraft } from "../creator";
 import { Library } from "../library";
 import { Button } from "../button";
 
@@ -181,6 +182,42 @@ function Workspace({
     });
     return () => controller.abort();
   }, [token]);
+  const [incoming, receive] = useState<{ draft?: CanvasDraft; id: string }>();
+  useEffect(() => {
+    if (!account) return;
+    const session = crypto.randomUUID();
+    let active = true;
+    window.cortexAccount = async () => {
+      const response = await fetch("/api/account", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const { id, email } = await response.json();
+      const current = await auth.auth.getSession();
+      if (
+        active &&
+        id === account.id &&
+        current.data.session?.access_token === token
+      )
+        return { id, email, session };
+    };
+    window.receiveCanvas = async (expected, data) => {
+      if (!active || session !== expected) return false;
+      const draft = await prepareCanvas(data);
+      if (!active) return false;
+      if (data.quick) await quickOutline(account.id, draft);
+      if (!active) return false;
+      receive(data.quick ? { id: draft.id } : { draft, id: "" });
+      setLibrary(true);
+      return true;
+    };
+    return () => {
+      active = false;
+      delete window.cortexAccount;
+      delete window.receiveCanvas;
+    };
+  }, [account, token, auth, setLibrary]);
   async function save(profile: Profile) {
     const { error } = await auth.auth.updateUser({ data: { cortex: profile } });
     if (error) setError("Could not save setup. Try again.");
@@ -193,11 +230,21 @@ function Workspace({
       {account && (
         <>
           <p className="break-all">{account.email}</p>
-          <Button onClick={() => setLibrary(!library)}>
+          <Button
+            onClick={() => {
+              receive(undefined);
+              setLibrary(!library);
+            }}
+          >
             {library ? "Back to account" : "Open library"}
           </Button>
           {library ? (
-            <Library token={token} owner={account.id} />
+            <Library
+              key={incoming?.draft?.id ?? incoming?.id}
+              incoming={incoming}
+              token={token}
+              owner={account.id}
+            />
           ) : account.profile ? (
             <>
               <h1>Get started</h1>

@@ -1,5 +1,5 @@
 import { Reader } from "./reader";
-import { Creator, useGeneration } from "./creator";
+import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
 import { useEffect, useState } from "react";
@@ -13,8 +13,17 @@ import {
   type SavedGuide,
 } from "./library-store";
 
-export function Library({ owner, token }: { owner: string; token: string }) {
-  const [creating, create] = useState(false);
+export function Library({
+  owner,
+  token,
+  incoming,
+}: {
+  incoming?: { draft?: CanvasDraft; id: string };
+  owner: string;
+  token: string;
+}) {
+  const [canvas, setCanvas] = useState(incoming?.draft);
+  const [creating, create] = useState(!!canvas);
   const [snapshot, setItems] = useState<{
     items: SavedGuide[];
     courses: Course[];
@@ -46,7 +55,7 @@ export function Library({ owner, token }: { owner: string; token: string }) {
       a.name.localeCompare(b.name),
   );
   const [error, setError] = useState("");
-  const [selected, select] = useState("");
+  const [selected, select] = useState(incoming?.id ?? "");
   useEffect(() => {
     const { db, guides, courses } = openLibrary(owner);
     let active = true;
@@ -147,6 +156,7 @@ export function Library({ owner, token }: { owner: string; token: string }) {
               : a.created - b.created),
     );
   const generation = useGeneration(owner, token, (id) => {
+    setCanvas(undefined);
     create(false);
     select(id);
   });
@@ -170,11 +180,13 @@ export function Library({ owner, token }: { owner: string; token: string }) {
       )}
       {creating ? (
         <Creator
+          canvas={canvas}
           owner={owner}
           generation={generation}
           courses={courses.filter((c) => !c.archived)}
           initial={filters.course}
           close={(id) => {
+            setCanvas(undefined);
             create(false);
             select(id ?? "");
           }}

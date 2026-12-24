@@ -123,3 +123,16 @@ export function verifiedSections(
     throw new CitationError("Incomplete source coverage.");
   return sections;
 }
+
+export function hasOmissions(results: Result[]) {
+  return results.some(
+    (r) =>
+      r.issue ||
+      !r.passages.length ||
+      r.passages.some((p) => p.warning || !p.text.trim()),
+  );
+}
+
+export function exceedsLimit(chars: number, count: number) {
+  return chars > 60000 || count > 30;
+}

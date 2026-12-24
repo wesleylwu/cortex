@@ -2,7 +2,7 @@
 
 Cortex is a Chrome extension for building cited study guides directly from Canvas Modules. Select lectures, readings and linked slides together, add study instructions and open the result in a full browser tab.
 
-**Status** — The extension includes UCR Canvas Modules selection, a Chrome side panel and a full-tab sample dashboard and reader. The panel has been tested on fictional courses. Local text extraction is available. Offline outlines and opt-in Gemini generation for the fictional practice course and public or synthetic PDFs are available. Live UCR extraction validation and durable storage are pending. [Track implementation](https://github.com/wesleylwu/cortex/issues).
+**Status** — The extension includes UCR Canvas Modules selection, a Chrome side panel and a local handoff to the Cortex website. The panel has been tested on fictional courses. Local text extraction is available. Offline outlines and opt-in Gemini generation for the fictional practice course and public or synthetic PDFs are available. Live UCR extraction validation and durable storage are pending. [Track implementation](https://github.com/wesleylwu/cortex/issues).
 
 **Step 7** — [Generate a cited guide from local PDFs](https://github.com/wesleylwu/cortex/issues/15). See the [implementation roadmap](docs/roadmap/milestones.md) for completed checks and deferred Canvas testing.
 
@@ -10,7 +10,7 @@ Cortex is a Chrome extension for building cited study guides directly from Canva
 
 1. With Node 22 and pnpm 10, run `pnpm install` and `pnpm build`. If needed, substitute `npx -y pnpm@10` for `pnpm`.
 2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select `apps/extension/.output/chrome-mv3`.
-3. Click Cortex in the extensions menu and choose **Open dashboard**. Select **Explore sample guides** to try search, favorites, reading and citations. The example library uses fictional data and resets on reload.
+3. Click Cortex in the extensions menu and choose **Session guides**. Select **Explore sample guides** to try search, favorites, reading and citations. The example library uses fictional data and resets on reload.
 
 ## Try extraction without a Canvas account
 
@@ -28,7 +28,7 @@ Selections stay in memory while the page is open. **Clear** or a refresh resets 
 
 Choose **Study with Cortex** on Modules to open the Chrome side panel. Use **Open panel** to reopen it without leaving selection mode. Select resources in Canvas, review embedded materials and remove items or clear the selection from the panel.
 
-Choose a template, add study instructions and expand **Guide settings** to adjust detail, order, included sections and supplemental explanations. Selections and settings live in memory on the originating Modules tab. Closing the panel preserves them. Reloading or closing that tab resets them. Canvas and local PDFs support offline outlines only. No course content goes to Gemini.
+Choose a template, add study instructions and expand **Guide settings** to adjust detail, order, included sections and supplemental explanations. Selections and settings live in memory on the originating Modules tab. Closing the panel preserves them. Reloading or closing that tab resets them. Use offline outlines for private coursework.
 
 To test the packaged panel with fictional courses, install Playwright Chromium via `pnpm --dir apps/extension exec playwright install chromium --no-shell` and run `node apps/extension/tests/sidepanel.mjs` after building.
 
@@ -44,7 +44,9 @@ Run `node apps/extension/tests/extraction.mjs` after building and installing the
 
 ## Generate a guide
 
-After extraction, choose **Create offline outline** to collect source excerpts in the reader. It uses the selected depth, instruction keywords and practice question toggle. This deterministic preview does not use AI. Generated guides stay in Chrome session storage until the browser session ends. Changing tabs clears the preview in the panel but preserves any opened guide.
+For Canvas guides, start the [website pilot](apps/web/README.md#private-pilot) with `pnpm web`. Use **Open Cortex** to sign in at http://localhost:3000/account. Keep one account tab open in the same window. Return to the same Canvas tab to resume the preview. Choose **Connect account** and check the email before transferring anything. If the account changes or the tab reloads, disconnect and reconnect.
+
+**Create offline outline** opens the saved result in the website reader. **Continue on Cortex** opens the selection for editing. Review omissions and use Gemini only for approved public or synthetic examples. Unsaved Canvas selections stay in memory. Saved guides are local to that website account and browser. Practice and standalone extension PDF guides remain under **Session guides** until Chrome closes. Live UCR checks remain separate in #16.
 
 Open **Study PDFs** in the popup, select one or more PDFs and choose **Extract content**. For private coursework, stay offline. To try Gemini with public or synthetic material, start the API below, select Gemini and review the extracted pages and instructions. Uncheck pages to stay within 30 pages and 60,000 characters. Accept any omissions and confirm sharing before generating. Only selected text, document and page numbers, settings and instructions leave Chrome. Click a citation in the reader to check its file, page and quote.
 
