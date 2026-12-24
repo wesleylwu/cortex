@@ -1,5 +1,5 @@
 import { Reader } from "./reader";
-import { Creator } from "./creator";
+import { Creator, useGeneration } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
 import { useEffect, useState } from "react";
@@ -146,6 +146,10 @@ export function Library({ owner, token }: { owner: string; token: string }) {
               ? b.created - a.created
               : a.created - b.created),
     );
+  const generation = useGeneration(owner, token, (id) => {
+    create(false);
+    select(id);
+  });
   const guide = items?.find((g) => g.id === selected);
   return (
     <section
@@ -159,10 +163,15 @@ export function Library({ owner, token }: { owner: string; token: string }) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
+      {generation.message && <p role="status">{generation.message}</p>}
+      {generation.error && <p role="alert">{generation.error}</p>}
+      {generation.pending && (
+        <button onClick={generation.cancel}>Cancel generation</button>
+      )}
       {creating ? (
         <Creator
           owner={owner}
-          token={token}
+          generation={generation}
           courses={courses.filter((c) => !c.archived)}
           initial={filters.course}
           close={(id) => {

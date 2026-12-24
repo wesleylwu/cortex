@@ -115,8 +115,16 @@ class PdfGeneration(unittest.TestCase):
 
     def test_website_requires_server_credentials_and_approved_material(self):
         from starlette.requests import Request
-        authorized = Request({"type": "http", "headers": [(b"authorization", b"Bearer test")]})
-        with patch.dict(os.environ, CORTEX_WEB_SECRET="test"), patch.object(main, "generate") as provider:
+        import tempfile
+        from pathlib import Path
+        headers = [(b"authorization", b"Bearer test"), (b"x-owner", b"alice")]
+        authorized = Request({"type": "http", "headers": headers + [(b"x-job", b"a" * 36)]})
+        usage = Request({"type": "http", "headers": headers})
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        main.app.state.jobs = main.Jobs(Path(folder.name) / "jobs.db")
+        self.addCleanup(delattr, main.app.state, "jobs")
+        with patch.dict(os.environ, CORTEX_WEB_SECRET="test"):
             for request, data in [
                 (self.request, self.data),
                 (authorized, self.data.model_copy(update={"consent": False})),
@@ -125,4 +133,7 @@ class PdfGeneration(unittest.TestCase):
                 with self.assertRaises(HTTPException) as error:
                     main.website(data, request)
                 self.assertEqual(error.exception.status_code, 403)
-            provider.assert_not_called()
+            self.assertEqual(main.status(usage)["used"], 0)
+            main.website(self.data, authorized)
+            self.assertEqual(main.status(usage)["used"], 1)
+            self.assertEqual(main.cancel(authorized)["state"], "cancelled")
