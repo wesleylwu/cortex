@@ -9,6 +9,7 @@ import type { Result } from "../../extension/extraction/types";
 import { useEffect, useRef, useState } from "react";
 import { defaults, type Settings } from "../../extension/canvas/panel";
 import {
+  CitationError,
   inputs,
   outline,
   verifiedSections,
@@ -220,6 +221,17 @@ function Editor({
         new TextEncoder().encode(notes.trim()),
       );
       if (controller.current.signal.aborted) return;
+      const blocks = sections.map((s) =>
+        [
+          s.title,
+          s.text,
+          s.supplement && "Supplemental context · " + s.supplement,
+          s.practice?.question,
+          s.practice?.answer,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      );
       const assigned = await saveGuide(owner, {
         id,
         title: title.trim(),
@@ -230,25 +242,15 @@ function Editor({
         progress: 0,
         versions: [
           {
-            content: sections
-              .map((s) =>
-                [
-                  s.title,
-                  s.text,
-                  s.supplement && "Supplemental context · " + s.supplement,
-                  s.practice?.question,
-                  s.practice?.answer,
-                ]
-                  .filter(Boolean)
-                  .join("\n"),
-              )
-              .join("\n\n"),
-            citations: sections.flatMap((s) =>
+            sections: blocks,
+            content: blocks.join("\n\n"),
+            citations: sections.flatMap((s, section) =>
               s.citations.map((c) => {
                 const hash =
                   files.find((f) => f.key === c.source.id)?.fingerprint ??
                   notesHash;
                 return {
+                  section,
                   claim: s.title,
                   sourceId: c.source.id === "notes" ? id : c.source.id,
                   name: c.source.title,
@@ -272,11 +274,13 @@ function Editor({
         }
       }
       close(id);
-    } catch {
+    } catch (error) {
       fail(
-        ai
-          ? "Generation failed. Review the selection and try again or save offline."
-          : "Could not save guide. Check storage and retry.",
+        error instanceof CitationError
+          ? "Generation failed. " + error.message
+          : ai
+            ? "Generation failed. Review the selection and try again or save offline."
+            : "Could not save guide. Check storage and retry.",
       );
     } finally {
       run(false);

@@ -35,6 +35,12 @@ async function seed(page: Page) {
           };
         }
     ).fixtureLibrary;
+    const blocks = [
+      "Understory biodiversity",
+      "Forest layers\n" + "Leaf litter. ".repeat(600),
+      "Canopy gaps",
+      "Succession\n" + "Growth. ".repeat(600),
+    ];
     const guide: SavedGuide = {
       id: "a",
       title: "Forest ecology",
@@ -45,7 +51,8 @@ async function seed(page: Page) {
       versions: [
         { content: "Original canopy survey", citations: [] },
         {
-          content: "Understory biodiversity",
+          content: blocks.join("\n\n"),
+          sections: blocks,
           citations: [
             {
               sourceId: "oak",
@@ -54,6 +61,15 @@ async function seed(page: Page) {
               name: "Trees",
               page: 7,
               excerpt: "Saplings tolerate shade.",
+            },
+            {
+              sourceId: "elm",
+              name: "Trees",
+              revision: "v3",
+              fingerprint: "elm-3",
+              slide: 4,
+              claim: "All saplings tolerate shade.",
+              excerpt: "Saplings cannot tolerate shade.",
             },
           ],
         },
@@ -87,17 +103,44 @@ test("reopen evidence and original after restarting Chrome", async ({
     const first = await context.newPage();
     await enter(first);
     await seed(first);
+    await first.getByText("Forest ecology").click();
+    await first.getByRole("button", { name: /3. Canopy gaps/ }).press("Enter");
+    await first
+      .getByLabel("Study progress for Canopy gaps")
+      .selectOption("Understood", { timeout: 3000 });
+    await expect(first.getByText("1 of 4 understood")).toBeVisible();
+    await first.getByText("Back to library").click();
+    await expect(
+      first
+        .getByRole("region", { name: "Study guides" })
+        .getByRole("article")
+        .filter({ hasText: "Forest ecology" }),
+    ).not.toContainText("42%");
+
     await context.close();
     context = await launch();
     const page = await context.newPage();
     await page.goto("/account");
     await page.getByText("Open library").click();
     await page.getByText("Forest ecology").click();
-    await expect(page.getByText("Saplings tolerate shade.")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Canopy gaps" }),
+    ).toBeInViewport();
+    await expect(page.getByLabel("Study progress for Canopy gaps")).toHaveValue(
+      "Understood",
+    );
+    await expect(
+      page.getByLabel("Study progress for Forest layers"),
+    ).toHaveValue("Unmarked");
+    await expect(
+      page.getByText("Saplings tolerate shade.", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText(/Trees.*v2.*7/)).toBeVisible();
     await expect(page.getByText(/fictional-oak-2026/)).toBeVisible();
     await page.getByLabel("Guide version").selectOption("0");
-    await expect(page.getByText("Original canopy survey")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Original canopy survey" }),
+    ).toBeVisible();
   } finally {
     await context.close();
   }
@@ -318,4 +361,27 @@ test("Canvas imports match by origin, course ID and term independently of manual
     "Import d",
     "Import c",
   ]);
+});
+
+test("inspect a contradictory citation on a phone with the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await enter(page);
+  await seed(page);
+  await page.getByText("Forest ecology").click();
+  const cite = page.getByRole("button", { name: "Citation 2", exact: true });
+  await cite.focus();
+  const before = await cite.boundingBox();
+  await page.context().setOffline(true);
+  await cite.press("Enter");
+  const evidence = page.getByRole("dialog", { name: "Evidence" });
+  await expect(evidence.getByText(/Trees.*v3.*Slide 4/)).toBeInViewport();
+  await expect(
+    evidence.getByText("Saplings cannot tolerate shade."),
+  ).toBeVisible();
+  await expect(evidence.getByText(/Claim unverified/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(cite).toBeFocused();
+  expect(await cite.boundingBox()).toEqual(before);
 });
