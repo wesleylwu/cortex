@@ -1,3 +1,4 @@
+import pilots from "./pilot-fixture.json";
 import { test, expect } from "@playwright/test";
 
 test("only the invited bearer can read their own account", async ({
@@ -8,7 +9,7 @@ test("only the invited bearer can read their own account", async ({
     ["guest", 403],
     ["ben", 200],
   ] as const) {
-    const response = await request.get("/api/account?id=ada", {
+    const response = await request.get("/api/account?id=" + pilots.ada, {
       headers: { authorization: "Bearer " + token },
     });
     expect(response.status()).toBe(status);
@@ -32,11 +33,17 @@ test("Google sign-in saves optional setup across reloads and sign-out clears the
   await page.reload();
   await expect(page.getByText("North College · Fall")).toBeVisible();
   await expect(page.getByText("Graph algorithms")).toHaveCount(0);
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/account");
+  await expect(otherTab.getByText("North College · Fall")).toBeVisible();
   await page.getByText("Sign out").click();
+  await expect(otherTab.getByText("Continue with Google")).toBeVisible();
+  await otherTab.close();
   await expect(page.getByText("Continue with Google")).toBeVisible();
   await expect(page.getByText("North College · Fall")).toHaveCount(0);
 
   await requestLink(page, "ben");
+  await expect(page).toHaveTitle("Cortex · Account");
   await page.getByText("Skip setup").click();
   await expect(page.getByText("Start with a PDF")).toBeVisible();
   await expect(page.getByText("Set up Chrome")).toBeVisible();
@@ -50,7 +57,10 @@ async function requestLink(page: import("@playwright/test").Page, id: string) {
     .fill(id + "@example.org", { timeout: 4000 });
   await page.getByText("Send magic link").click();
   await expect(page.getByText(/Check your email/)).toBeVisible();
-  await page.goto("/account?code=" + id);
+  const mail = await page.request.get("http://127.0.0.1:3182/inbox", {
+    params: { email: id + "@example.org" },
+  });
+  await page.goto(await mail.json());
 }
 
 test("expired links allow retry and an uninvited identity cannot start setup", async ({

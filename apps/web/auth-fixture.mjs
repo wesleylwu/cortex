@@ -1,15 +1,17 @@
 import { createServer } from "node:http";
 
+import pilots from "./pilot-fixture.json" with { type: "json" };
 const users = new Map(
-  ["ada", "ben", "lee", "guest"].map((id, index) => [
-    id,
-    {
-      id: `11111111-1111-4111-8111-11111111111${index}`,
-      email: id + "@example.org",
-      user_metadata: {},
-    },
+  Object.entries({
+    ...pilots,
+    guest: "11111111-1111-4111-8111-111111111113",
+  }).map(([name, id]) => [
+    name,
+    { id, email: name + "@example.org", user_metadata: {} },
   ]),
 );
+const inbox = new Map();
+const codes = new Map();
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -21,6 +23,14 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(value));
   }
   if (req.method === "OPTIONS" || url.pathname === "/") return send({});
+  if (url.pathname === "/inbox")
+    return send(inbox.get(url.searchParams.get("email")) ?? null);
+  const redirect = url.searchParams.get("redirect_to");
+  function callback(id) {
+    const code = crypto.randomUUID();
+    codes.set(code, id);
+    return redirect + "?code=" + code;
+  }
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const body = JSON.parse(raw || "{}");
@@ -28,28 +38,34 @@ createServer(async (req, res) => {
     url.pathname === "/auth/v1/otp" &&
     body.create_user === false &&
     body.code_challenge &&
-    body.email.endsWith("@example.org")
-  )
+    redirect &&
+    users.get(body.email.split("@")[0])?.email === body.email
+  ) {
+    inbox.set(body.email, callback(body.email.split("@")[0]));
     return send({});
+  }
   if (
     url.pathname === "/auth/v1/authorize" &&
     url.searchParams.get("provider") === "google" &&
+    redirect &&
     url.searchParams.has("code_challenge")
   ) {
-    res.writeHead(302, { Location: "http://127.0.0.1:3181/account?code=ada" });
+    res.writeHead(302, { Location: callback("ada") });
     return res.end();
   }
   if (
     url.pathname === "/auth/v1/token" &&
     body.code_verifier &&
-    users.has(body.auth_code)
+    codes.has(body.auth_code)
   ) {
+    const token = codes.get(body.auth_code);
+    codes.delete(body.auth_code);
     return send({
-      access_token: body.auth_code,
+      access_token: token,
       refresh_token: "refresh",
       expires_in: 3600,
       token_type: "bearer",
-      user: users.get(body.auth_code),
+      user: users.get(token),
     });
   }
   if (
