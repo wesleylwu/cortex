@@ -8,6 +8,7 @@ import {
   type Source,
 } from "../extraction/sources";
 
+import { CanvasTransfer } from "./CanvasTransfer";
 import { Generation } from "./Generation";
 import type { Settings } from "../canvas/panel";
 export function Extraction({
@@ -139,15 +140,24 @@ export function Extraction({
           ))}
         </details>
       ))}
-      {!running && results.length === list.length && (
-        <Generation
-          results={results}
-          settings={settings}
-          course={course}
-          practice={practice}
-          pdfMode={pdfMode}
-        />
-      )}
+      {!running &&
+        results.length === list.length &&
+        (!practice && !pdfMode ? (
+          <CanvasTransfer
+            key={JSON.stringify(settings)}
+            course={course}
+            settings={settings}
+            results={results}
+          />
+        ) : (
+          <Generation
+            results={results}
+            settings={settings}
+            course={course}
+            practice={practice}
+            pdfMode={pdfMode}
+          />
+        ))}
     </section>
   );
 }

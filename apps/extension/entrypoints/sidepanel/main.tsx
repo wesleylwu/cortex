@@ -9,6 +9,7 @@ import {
   type Command,
 } from "../../canvas/panel";
 import { ResourceSelection } from "../../components/ResourceSelection";
+import { accountURL } from "../../canvas/account";
 import { Brand } from "../../components/Brand";
 import "@fontsource-variable/inter";
 import "./panel.css";
@@ -96,8 +97,8 @@ function Panel() {
     <main>
       <header>
         <Brand />
-        <a href="./dashboard.html" target="_blank" rel="noopener">
-          Dashboard ↗
+        <a href={accountURL} target="_blank" rel="noopener">
+          Open Cortex ↗
         </a>
       </header>
       {selection?.active ? (

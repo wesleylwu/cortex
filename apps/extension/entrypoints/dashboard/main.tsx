@@ -1,3 +1,4 @@
+import { accountURL } from "../../canvas/account";
 import { browser } from "wxt/browser";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -81,4 +82,7 @@ function Workspace() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<Workspace />);
+const params = new URLSearchParams(location.search);
+if (!params.has("guide") && !params.has("practice"))
+  location.replace(accountURL);
+else createRoot(document.getElementById("root")!).render(<Workspace />);

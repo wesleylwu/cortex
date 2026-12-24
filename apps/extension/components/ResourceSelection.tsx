@@ -121,7 +121,7 @@ export function ResourceSelection({
           )}
           list={list}
           settings={settings}
-          course={"UCR · " + course}
+          course={course}
           busy={items.some((i) => i.checking)}
         />
       )}
