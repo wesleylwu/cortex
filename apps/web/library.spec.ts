@@ -1,3 +1,5 @@
+import { buildSync } from "esbuild";
+import type { SavedGuide } from "./app/library-store";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
@@ -13,14 +15,23 @@ test("a new pilot has an empty personal library", async ({ page }) => {
 });
 
 async function seed(page: Page) {
+  const bundle = buildSync({
+    entryPoints: ["app/library-store.ts"],
+    bundle: true,
+    write: false,
+    globalName: "fixtureLibrary",
+  });
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
   await page.evaluate(async (owner) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("cortex-" + owner);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const tx = db.transaction("guides", "readwrite");
-    const guide = {
+    const { saveGuide } = (
+      window as Window &
+        typeof globalThis & {
+          fixtureLibrary: {
+            saveGuide: typeof import("./app/library-store").saveGuide;
+          };
+        }
+    ).fixtureLibrary;
+    const guide: SavedGuide = {
       id: "a",
       title: "Forest ecology",
       course: "BIO",
@@ -35,6 +46,7 @@ async function seed(page: Page) {
             {
               sourceId: "oak",
               revision: "v2",
+              fingerprint: "fictional-oak-2026",
               name: "Trees",
               page: 7,
               excerpt: "Saplings tolerate shade.",
@@ -43,8 +55,8 @@ async function seed(page: Page) {
         },
       ],
     };
-    tx.objectStore("guides").add(guide);
-    tx.objectStore("guides").add({
+    await saveGuide(owner, guide);
+    await saveGuide(owner, {
       ...guide,
       id: "b",
       title: "Dynamics",
@@ -53,11 +65,6 @@ async function seed(page: Page) {
       created: Date.parse("2026-12-01T12:00Z"),
       versions: [{ content: "Acceleration", citations: [] }],
     });
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error);
-    });
-    db.close();
   }, pilots.ada);
   await page.reload();
   await page.getByText("Open library").click();
@@ -84,6 +91,7 @@ test("reopen evidence and original after restarting Chrome", async ({
     await page.getByText("Forest ecology").click();
     await expect(page.getByText("Saplings tolerate shade.")).toBeVisible();
     await expect(page.getByText(/Trees.*v2.*7/)).toBeVisible();
+    await expect(page.getByText(/fictional-oak-2026/)).toBeVisible();
     await page.getByLabel("Guide version").selectOption("0");
     await expect(page.getByText("Original canopy survey")).toBeVisible();
   } finally {
@@ -96,10 +104,16 @@ test("search content and combine filters across views", async ({ page }) => {
   await seed(page);
   const search = page.getByLabel("Search library");
   await expect(search).toBeVisible();
+  await search.fill("ecology");
+  await expect(page.getByText("Forest ecology")).toBeVisible();
+  await search.fill("PHY");
+  await expect(page.getByText("Dynamics")).toBeVisible();
   await search.fill("biodiversity");
+  await expect(page.getByText("Forest ecology")).toBeVisible();
   await expect(page.getByText("Dynamics")).toHaveCount(0);
   await page.getByLabel("Course", { exact: true }).selectOption("BIO");
   await page.getByLabel("Term", { exact: true }).selectOption("Fall");
+  await expect(page.getByText("Forest ecology")).toBeVisible();
   await page.getByLabel("Created from").fill("2026-11-01");
   await expect(page.getByText("No matching guides")).toBeVisible();
   await page.getByText("Clear filters").click();
@@ -130,6 +144,10 @@ test("manage an independent copy and expire trash at 30 days", async ({
   const notes = card("Field notes");
   await notes.getByText("Favorite").click();
   await notes.getByText("Pin", { exact: true }).click();
+  await expect(notes.getByText("Pin", { exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.reload();
   await page.getByText("Open library").click();
   await expect(page.getByRole("heading", { level: 3 }).first()).toHaveText(
@@ -139,6 +157,7 @@ test("manage an independent copy and expire trash at 30 days", async ({
   await expect(original).toHaveCount(0);
   await notes.getByText("Move to trash").click();
   await page.getByText("Trash", { exact: true }).click();
+  await expect(notes).toBeVisible();
   await page.clock.setFixedTime(new Date("2026-12-31T11:59Z"));
   await notes.getByText("Restore").click();
   await page.getByText("All guides").click();

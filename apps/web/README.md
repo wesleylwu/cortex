@@ -21,6 +21,16 @@ Only school, academic term and setup completion are saved in Supabase
 Auth user metadata. Treat these as user-editable preferences. They never
 grant access. Guide creation and Chrome connection are guidance only.
 
+After sign-in, choose **Open library** to browse personal guides. Each
+verified account has a separate IndexedDB database in this browser profile.
+Sign-out hides the library and keeps local data. Anyone with access to
+the browser profile can inspect its storage. Clearing site data removes
+local guides. There is no cloud backup yet.
+
+Trash is recoverable for 30 days. Expired entries are removed when the
+library opens and periodically while it stays open. The Playwright library
+tests save fictional guides in an isolated profile and restart Chrome.
+
 Use a dedicated Supabase project. Enable Google and email magic links,
 disable public signups and pre-provision each invited student's confirmed
 email in Auth. Use the same email for Google. Configure Google's callback

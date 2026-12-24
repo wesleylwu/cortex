@@ -3,6 +3,7 @@ import Dexie from "dexie";
 type Citation = {
   sourceId: string;
   revision: string;
+  fingerprint: string;
   name: string;
   page?: number;
   excerpt: string;
@@ -31,7 +32,22 @@ export function openLibrary(owner: string) {
   return { db, guides };
 }
 
-export const retention = 30 * 86400000;
+// Insert only. A repeated ID must never overwrite the original guide.
+export async function saveGuide(owner: string, guide: SavedGuide) {
+  const { db, guides } = openLibrary(owner);
+  try {
+    await guides.add(guide);
+  } finally {
+    db.close();
+  }
+}
+
+export const retentionDays = 30;
+const expiryCutoff = () => Date.now() - retentionDays * 86400000;
+export function purgeExpired(guides: ReturnType<typeof openLibrary>["guides"]) {
+  return guides.where("trashed").belowOrEqual(expiryCutoff()).delete();
+}
+
 export type Action =
   | "Favorite"
   | "Pin"
@@ -41,7 +57,7 @@ export type Action =
   | "Restore"
   | "Delete permanently";
 
-export async function change(
+export async function applyGuideAction(
   owner: string,
   id: string,
   action: Action,
@@ -53,10 +69,7 @@ export async function change(
       const guide = await guides.get(id);
       if (!guide) return;
       if (guide.trashed !== undefined) {
-        if (
-          Date.now() - guide.trashed >= retention ||
-          action === "Delete permanently"
-        )
+        if (guide.trashed <= expiryCutoff() || action === "Delete permanently")
           await guides.delete(id);
         else if (action === "Restore")
           await guides.update(id, { trashed: undefined });

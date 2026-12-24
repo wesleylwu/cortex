@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { liveQuery } from "dexie";
 import {
-  change,
-  retention,
+  applyGuideAction,
+  retentionDays,
+  purgeExpired,
   type Action,
   openLibrary,
   type SavedGuide,
@@ -15,11 +16,9 @@ export function Library({ owner }: { owner: string }) {
   useEffect(() => {
     const { db, guides } = openLibrary(owner);
     const purge = () =>
-      guides
-        .where("trashed")
-        .belowOrEqual(Date.now() - retention)
-        .delete()
-        .catch(() => setError("Could not empty expired trash."));
+      purgeExpired(guides).catch(() =>
+        setError("Could not empty expired trash."),
+      );
     purge();
     const timer = setInterval(purge, 60000);
     const subscription = liveQuery(() => guides.toArray()).subscribe({
@@ -37,7 +36,7 @@ export function Library({ owner }: { owner: string }) {
   }, [owner]);
   const [tab, setTab] = useState("All guides");
   const trash = tab === "Trash";
-  async function act(g: SavedGuide, action: Action) {
+  async function handleGuideAction(g: SavedGuide, action: Action) {
     const title =
       action === "Rename"
         ? window.prompt("Guide title", g.title)?.trim()
@@ -49,7 +48,7 @@ export function Library({ owner }: { owner: string }) {
       return;
     setError("");
     try {
-      await change(owner, g.id, action, title);
+      await applyGuideAction(owner, g.id, action, title);
     } catch {
       setError("Could not save changes. Check browser storage and try again.");
     }
@@ -110,7 +109,9 @@ export function Library({ owner }: { owner: string }) {
               </button>
             ))}
           </div>
-          {trash && <p>Guides are permanently deleted after 30 days.</p>}
+          {trash && (
+            <p>Guides are permanently deleted after {retentionDays} days.</p>
+          )}
           <input
             type="search"
             className="border rounded-lg p-3"
@@ -205,7 +206,7 @@ export function Library({ owner }: { owner: string }) {
                     ).map((action) => (
                       <button
                         key={action}
-                        onClick={() => act(g, action)}
+                        onClick={() => handleGuideAction(g, action)}
                         className="aria-pressed:font-bold aria-pressed:underline"
                         aria-pressed={
                           action === "Favorite"
@@ -268,6 +269,7 @@ function Reader({ guide, close }: { guide: SavedGuide; close: () => void }) {
             {c.name} · {c.sourceId} · {c.revision}
             {c.page && " · Page " + c.page}
           </p>
+          <small>Revision fingerprint · {c.fingerprint}</small>
           <div>{c.excerpt}</div>
           {c.url?.startsWith("https://") ? (
             <a
