@@ -251,7 +251,7 @@ function Editor({
                   notesHash;
                 return {
                   section,
-                  claim: s.title,
+                  claim: ai ? s.text : s.title,
                   sourceId: c.source.id === "notes" ? id : c.source.id,
                   name: c.source.title,
                   revision: hash.slice(0, 12),

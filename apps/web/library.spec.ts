@@ -127,17 +127,19 @@ test("reopen evidence and original after restarting Chrome", async ({
       page.getByRole("heading", { name: "Canopy gaps" }),
     ).toBeInViewport();
     await expect(page.getByLabel("Study progress for Canopy gaps")).toHaveValue(
-      "Understood",
+      "understood",
     );
     await expect(
       page.getByLabel("Study progress for Forest layers"),
-    ).toHaveValue("Unmarked");
+    ).toHaveValue("unmarked");
     await expect(
       page.getByText("Saplings tolerate shade.", { exact: true }),
     ).toBeVisible();
     await expect(page.getByText(/Trees.*v2.*7/)).toBeVisible();
     await expect(page.getByText(/fictional-oak-2026/)).toBeVisible();
     await page.getByLabel("Guide version").selectOption("0");
+    await page.getByText("Back to library").click();
+    await page.getByText("Forest ecology").click();
     await expect(
       page.getByRole("heading", { name: "Original canopy survey" }),
     ).toBeVisible();

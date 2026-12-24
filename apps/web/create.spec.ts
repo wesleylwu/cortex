@@ -216,6 +216,7 @@ test("reject bad evidence and flag a real quote contradicting the claim", async 
   await submit([{ passage: 0, excerpt }]);
   await page.getByRole("button", { name: "Citation 1" }).click();
   const evidence = page.getByRole("dialog");
+  await expect(evidence.getByText(/Shade increases growth/)).toBeVisible();
   await expect(evidence.getByText(excerpt)).toBeVisible();
   await expect(evidence.getByText(/Claim unverified/)).toBeVisible();
 });

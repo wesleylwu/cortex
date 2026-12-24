@@ -12,10 +12,11 @@ type Citation = {
   url?: string;
   claim?: string;
 };
+export type Assessment = "unmarked" | "review" | "understood";
 export type Position = { section: number; fraction: number; percent: number };
 export type Version = {
   position?: Position;
-  study?: Record<number, string>;
+  study?: Record<number, Assessment>;
   content: string;
   sections?: string[];
   citations: Citation[];

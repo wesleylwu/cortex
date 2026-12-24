@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import {
   openLibrary,
   type SavedGuide,
+  type Assessment,
   type Position,
   type Version,
 } from "./library-store";
@@ -71,6 +72,9 @@ export function Reader({
       <ReadingPane
         owner={owner}
         id={guide.id}
+        switching={
+          index !== (guide.readingVersion ?? guide.versions.length - 1)
+        }
         index={index}
         key={index}
         version={guide.versions[index]}
@@ -83,18 +87,21 @@ function ReadingPane({
   owner,
   id,
   index,
+  switching,
   version,
 }: {
   owner: string;
   id: string;
   index: number;
+  switching: boolean;
   version: Version;
 }) {
   const [failed, fail] = useState(false);
   const initial = useRef(version.position);
   const store = useRef<ReturnType<typeof openLibrary> | null>(null);
   function save(
-    change: { position: Position } | { section: number; assessment: string },
+    change:
+      { position: Position } | { section: number; assessment: Assessment },
   ) {
     store.current?.guides
       .update(id, (guide) => {
@@ -113,6 +120,10 @@ function ReadingPane({
 
   const { citations, content } = version;
   const blocks = version.sections ?? [content];
+  const references = blocks.map((): number[] => []);
+  citations.forEach((citation, number) =>
+    references[citation.section ?? 0]?.push(number),
+  );
   const [selected, select] = useState<number>();
   const dialog = useRef<HTMLDialogElement>(null);
   const pane = useRef<HTMLDivElement>(null);
@@ -122,6 +133,10 @@ function ReadingPane({
     store.current = library;
     const element = pane.current!;
     const position = initial.current;
+    if (switching)
+      library.guides
+        .update(id, { readingVersion: index, progress: position?.percent ?? 0 })
+        .catch(() => fail(true));
     if (position) {
       const target = element.children[position.section] as HTMLElement;
       if (target)
@@ -156,7 +171,7 @@ function ReadingPane({
     };
   }, [owner, id, index]);
   const understood = Object.values(version.study ?? {}).filter(
-    (v) => v === "Understood",
+    (v) => v === "understood",
   ).length;
   return (
     <>
@@ -198,25 +213,22 @@ function ReadingPane({
                 <h3>{heading}</h3>
                 <div className="whitespace-pre-wrap">{lines.join("\n")}</div>
                 <div className="flex flex-wrap gap-2">
-                  {citations.map(
-                    (c, j) =>
-                      (c.section ?? 0) === i && (
-                        <button
-                          key={j}
-                          aria-label={"Citation " + (j + 1)}
-                          className="link rounded-lg px-3 bg-[var(--active)]"
-                          onClick={() => {
-                            select(j);
-                            dialog.current!.showModal();
-                          }}
-                        >
-                          [{j + 1}]
-                        </button>
-                      ),
-                  )}
+                  {references[i].map((j) => (
+                    <button
+                      key={j}
+                      aria-label={"Citation " + (j + 1)}
+                      className="link rounded-lg px-3 bg-[var(--active)]"
+                      onClick={() => {
+                        select(j);
+                        dialog.current!.showModal();
+                      }}
+                    >
+                      [{j + 1}]
+                    </button>
+                  ))}
                 </div>
                 <small>
-                  {citations.some((c) => (c.section ?? 0) === i)
+                  {references[i].length
                     ? "Claim unverified · Compare with cited evidence."
                     : "Missing evidence for this section."}
                 </small>
@@ -224,14 +236,17 @@ function ReadingPane({
                   Study progress{" "}
                   <select
                     aria-label={"Study progress for " + heading}
-                    value={version.study?.[i] ?? "Unmarked"}
+                    value={version.study?.[i] ?? "unmarked"}
                     onChange={(e) =>
-                      save({ section: i, assessment: e.target.value })
+                      save({
+                        section: i,
+                        assessment: e.target.value as Assessment,
+                      })
                     }
                   >
-                    <option>Unmarked</option>
-                    <option>Needs review</option>
-                    <option>Understood</option>
+                    <option value="unmarked">Unmarked</option>
+                    <option value="review">Needs review</option>
+                    <option value="understood">Understood</option>
                   </select>
                 </label>
               </section>
