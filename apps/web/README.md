@@ -52,3 +52,22 @@ Keep the secret key server-side. It authorizes permanent Auth user deletion.
 Remove a UUID from the server allowlist and restart to revoke workspace
 access. A newly created account needs its own invitation even if the email
 was previously invited.
+
+## Create a study guide
+
+In the signed-in library, choose **Create study guide**. Select a course
+or use Independent study. This browser keeps one draft per account and
+course, including notes, settings, file references and exclusions. Use
+a private browser profile. Anyone with access to site storage can read
+these drafts. Reconnect each PDF after reopening. A different file needs
+a new selection. The offline outline requires no generation server.
+
+For local tests, use only synthetic or public material. Set the same
+random CORTEX_WEB_SECRET in the Next.js and FastAPI server environments.
+Run FastAPI on loopback port 8000 with a free-tier GEMINI_API_KEY set
+only in FastAPI. Without a shared secret the website cannot generate
+through Gemini. The server checks the pilot session before forwarding
+approved requests. The browser cannot determine the key's billing tier.
+
+The web tests require uv and start a simulated provider on port 18743.
+They use fictional PDFs and do not require a Gemini key.

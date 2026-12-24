@@ -197,7 +197,7 @@ function Workspace({
             {library ? "Back to account" : "Open library"}
           </Button>
           {library ? (
-            <Library owner={account.id} />
+            <Library token={token} owner={account.id} />
           ) : account.profile ? (
             <>
               <h1>Get started</h1>

@@ -102,11 +102,10 @@ export function openLibrary(owner: string) {
 export async function saveGuide(owner: string, guide: SavedGuide) {
   const { db, guides, courses } = openLibrary(owner);
   try {
-    await db.transaction("rw", guides, courses, async () => {
-      await guides.add({
-        ...guide,
-        courseId: await assignCourse(courses, guide),
-      });
+    return await db.transaction("rw", guides, courses, async () => {
+      const courseId = await assignCourse(courses, guide);
+      await guides.add({ ...guide, courseId });
+      return courseId;
     });
   } finally {
     db.close();

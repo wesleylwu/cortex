@@ -1,3 +1,4 @@
+import { Creator } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
 import { useEffect, useState } from "react";
@@ -11,7 +12,8 @@ import {
   type SavedGuide,
 } from "./library-store";
 
-export function Library({ owner }: { owner: string }) {
+export function Library({ owner, token }: { owner: string; token: string }) {
+  const [creating, create] = useState(false);
   const [snapshot, setItems] = useState<{
     items: SavedGuide[];
     courses: Course[];
@@ -46,9 +48,10 @@ export function Library({ owner }: { owner: string }) {
   const [selected, select] = useState("");
   useEffect(() => {
     const { db, guides, courses } = openLibrary(owner);
+    let active = true;
     const purge = () =>
-      purgeExpired(guides).catch(() =>
-        setError("Could not empty expired trash."),
+      purgeExpired(guides).catch(
+        () => active && setError("Could not empty expired trash."),
       );
     purge();
     const timer = setInterval(purge, 60000);
@@ -65,6 +68,7 @@ export function Library({ owner }: { owner: string }) {
         ),
     });
     return () => {
+      active = false;
       clearInterval(timer);
       subscription.unsubscribe();
       db.close();
@@ -150,7 +154,18 @@ export function Library({ owner }: { owner: string }) {
       <h1>{home ? "Home" : "Library"}</h1>
       <p>Saved on this device only</p>
       {error && <p role="alert">{error}</p>}
-      {guide ? (
+      {creating ? (
+        <Creator
+          owner={owner}
+          token={token}
+          courses={courses.filter((c) => !c.archived)}
+          initial={filters.course}
+          close={(id) => {
+            create(false);
+            select(id ?? "");
+          }}
+        />
+      ) : guide ? (
         <Reader guide={guide} close={() => select("")} />
       ) : (
         <div className="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
@@ -163,6 +178,13 @@ export function Library({ owner }: { owner: string }) {
             }}
           />
           <div className="grid content-start gap-4 min-w-0">
+            <button
+              className="link justify-self-start"
+              disabled={!snapshot}
+              onClick={() => create(true)}
+            >
+              Create study guide
+            </button>
             <div className="tabs flex-wrap">
               {[
                 "Home",

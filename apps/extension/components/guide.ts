@@ -8,7 +8,12 @@ export interface Section {
   text: string;
   supplement?: string;
   takeaway?: string;
-  citations: { source: Source; location: string; excerpt: string }[];
+  citations: {
+    page?: number;
+    source: Source;
+    location: string;
+    excerpt: string;
+  }[];
   practice?: { question: string; answer: string };
 }
 export interface Guide {

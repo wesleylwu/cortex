@@ -112,3 +112,17 @@ class PdfGeneration(unittest.TestCase):
         ), self.assertRaises(HTTPException) as exc:
             main.pdf_guide(self.data, self.request)
         self.assertEqual(exc.exception.status_code, 502)
+
+    def test_website_requires_server_credentials_and_approved_material(self):
+        from starlette.requests import Request
+        authorized = Request({"type": "http", "headers": [(b"authorization", b"Bearer test")]})
+        with patch.dict(os.environ, CORTEX_WEB_SECRET="test"), patch.object(main, "generate") as provider:
+            for request, data in [
+                (self.request, self.data),
+                (authorized, self.data.model_copy(update={"consent": False})),
+                (authorized, self.data.model_copy(update={"public_or_synthetic": False})),
+            ]:
+                with self.assertRaises(HTTPException) as error:
+                    main.website(data, request)
+                self.assertEqual(error.exception.status_code, 403)
+            provider.assert_not_called()

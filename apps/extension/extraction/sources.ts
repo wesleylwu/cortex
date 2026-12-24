@@ -1,25 +1,7 @@
 import type { Material } from "../canvas/panel";
 
-export interface Source {
-  localFile?: File;
-  key: string;
-  title: string;
-  href: string;
-  kind: "page" | "file" | "slides" | "document";
-  text?: string;
-  images?: number;
-  issue?: string;
-}
-export interface Passage {
-  location: string;
-  text: string;
-  warning?: string;
-}
-export interface Result {
-  source: Source;
-  passages: Passage[];
-  issue?: string;
-}
+import { maxBytes, type Source, type Result } from "./types";
+export type { Passage, Source, Result } from "./types";
 
 export function sources(course: string, items: Material[]) {
   const all = new Map<string, Source>();
@@ -94,7 +76,6 @@ export function originsFor(list: Source[]) {
   ];
 }
 
-const maxBytes = 50 * 1024 * 1024;
 async function download(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
     credentials: "include",
