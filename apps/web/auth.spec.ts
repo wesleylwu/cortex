@@ -30,6 +30,8 @@ test("Google sign-in saves optional setup across reloads and sign-out clears the
   await page.getByLabel("School").fill("North College");
   await page.getByLabel("Academic term").fill("Fall");
   await page.getByText("Save and continue").click();
+  await expect(page.getByText("Start with a PDF")).toBeVisible();
+  await expect(page.getByText("Set up Chrome")).toBeVisible();
   await expect(page.getByText("North College · Fall")).toBeVisible();
   await page.reload();
   await expect(page.getByText("North College · Fall")).toBeVisible();

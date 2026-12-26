@@ -67,3 +67,28 @@ class Background(unittest.TestCase):
         resumed.step(calls.append, None)
         self.assertEqual(len(calls), 1)
         self.assertEqual(resumed.status("alice", "one")["state"], "failed")
+
+    def test_monthly_jobs_survive_cleanup_and_reset_at_utc_month_boundary(self):
+        from unittest.mock import patch
+        from datetime import datetime, timezone
+
+        def midnight(month, day):
+            return datetime(2027, month, day, tzinfo=timezone.utc).timestamp()
+
+        with patch("jobs.time.time", return_value=midnight(1, 1)) as clock:
+            jobs = Jobs(self.path, monthly_limit=2)
+            jobs.submit("lee", "1", "First")
+            jobs.submit("lee", "1", "First")
+            jobs.submit("lee", "2", "Second")
+            clock.return_value = midnight(1, 31)
+            jobs.step(None, None)
+            jobs = Jobs(self.path, monthly_limit=2)
+            self.assertEqual(jobs.usage("lee")["monthly_used"], 2)
+            self.assertEqual(jobs.usage("lee")["monthly_reset"], midnight(2, 1))
+            with self.assertRaises(HTTPException) as limited:
+                jobs.submit("lee", "3", "Third")
+            self.assertEqual(limited.exception.status_code, 429)
+            jobs.submit("another", "3", "Third")
+            clock.return_value = midnight(2, 1)
+            jobs.submit("lee", "3", "Third")
+            self.assertEqual(jobs.usage("lee")["monthly_used"], 1)

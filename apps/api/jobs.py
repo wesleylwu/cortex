@@ -1,4 +1,5 @@
 """Persistent queue for the single-process local Cortex API."""
+import calendar
 import hashlib
 import json
 import sqlite3
@@ -10,17 +11,33 @@ from fastapi import HTTPException
 DAY = 86400
 
 
+def month_bounds(now):
+    year, month = time.gmtime(now)[:2]
+    start = calendar.timegm((year, month, 1, 0, 0, 0))
+    return start, start + calendar.monthrange(year, month)[1] * DAY
+
+
 class Jobs:
-    def __init__(self, path, account_limit=10, global_limit=100):
+    def __init__(self, path, account_limit=10, global_limit=100, monthly_limit=100):
         self.path = path
         self.account_limit = account_limit
         self.global_limit = global_limit
+        self.monthly_limit = monthly_limit
         with self.transaction() as db:
             db.execute("CREATE TABLE IF NOT EXISTS calls (day INTEGER PRIMARY KEY, total INTEGER)")
             db.execute("""CREATE TABLE IF NOT EXISTS jobs (
                 owner TEXT, id TEXT, created REAL, digest TEXT, state TEXT,
                 source TEXT, draft TEXT, result TEXT, attempts INTEGER DEFAULT 0,
                 PRIMARY KEY(owner,id))""")
+
+            # Keep counts independent of the seven-day job retention period.
+            db.execute("""CREATE TABLE IF NOT EXISTS monthly_jobs (
+                owner TEXT PRIMARY KEY, reset INTEGER NOT NULL, total INTEGER NOT NULL)""")
+            now = int(time.time())
+            start, reset = month_bounds(now)
+            db.execute("""INSERT OR IGNORE INTO monthly_jobs
+                          SELECT owner, ?, count(*) FROM jobs WHERE created>=? GROUP BY owner""",
+                       (reset, start))
 
     @contextmanager
     def transaction(self):
@@ -47,7 +64,12 @@ class Jobs:
         start, blocked = self.capacity(db)
         used = db.execute("SELECT count(*) FROM jobs WHERE owner=? AND created>=?",
                           (owner, start)).fetchone()[0]
-        return dict(used=used, limit=self.account_limit, reset=start + DAY, blocked=blocked)
+        _, reset = month_bounds(start)
+        count = db.execute("SELECT total FROM monthly_jobs WHERE owner=? AND reset=?",
+                           (owner, reset)).fetchone()
+        return dict(used=used, limit=self.account_limit, reset=start + DAY, blocked=blocked,
+                    monthly_used=count[0] if count else 0, monthly_limit=self.monthly_limit,
+                    monthly_reset=reset)
 
     def reserve_call(self):
         with self.transaction() as db:
@@ -66,8 +88,11 @@ class Jobs:
                     raise HTTPException(409)
                 return
             usage = self.allowance(db, owner)
-            if usage["blocked"] or usage["used"] >= self.account_limit:
+            if (usage["blocked"] or usage["used"] >= self.account_limit
+                    or usage["monthly_used"] >= self.monthly_limit):
                 raise HTTPException(429)
+            db.execute("INSERT OR REPLACE INTO monthly_jobs VALUES (?,?,?)",
+                       (owner, usage["monthly_reset"], usage["monthly_used"] + 1))
             db.execute("""INSERT INTO jobs(owner,id,created,digest,state,source)
                           VALUES(?,?,?,?,'preparing',?)""", (owner, key, time.time(), digest, source))
 
@@ -81,6 +106,7 @@ class Jobs:
         db.execute("""UPDATE jobs SET state='expired',source=NULL,draft=NULL,result=NULL
                       WHERE (source IS NOT NULL AND created<?) OR (result IS NOT NULL AND created<?)""",
                    (now - 3600, now - DAY))
+        db.execute("DELETE FROM monthly_jobs WHERE reset<=?", (now,))
         db.execute("DELETE FROM jobs WHERE created<?", (now - 7 * DAY,))
 
     def status(self, owner, key):

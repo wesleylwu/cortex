@@ -32,14 +32,15 @@ export function synchronize(
   }
   async function read() {
     const base = (await sync.get("base")) ?? { revision: 0, library: empty };
+    const all = await guides.toArray();
     const local = {
       preferences: await preferences.toArray(),
-      guides: await guides.toArray(),
+      guides: all.filter((g) => !g.localOnly),
       courses: await courses.toArray(),
       settings: await settings.toArray(),
       deleted: await removed.toCollection().primaryKeys(),
     };
-    return { base, local };
+    return { base, local, privateGuides: all.filter((g) => g.localOnly) };
   }
   async function exchange() {
     if (signal.aborted) return;
@@ -65,6 +66,7 @@ export function synchronize(
           if (equal(now.local[key], next[key])) continue;
           await table.clear();
           await db.table(key).bulkPut(next[key]);
+          if (key === "guides") await guides.bulkPut(now.privateGuides);
         }
         const added = next.deleted.filter(
           (id) => !now.local.deleted.includes(id),
@@ -92,8 +94,15 @@ export function synchronize(
   async function flush() {
     await pending;
     await run();
-    const { base, local } = await db.transaction("r", db.tables, read);
-    return equal(reconcile(base.library, local, base.library), base.library);
+    const { base, local, privateGuides } = await db.transaction(
+      "r",
+      db.tables,
+      read,
+    );
+    return (
+      !privateGuides.length &&
+      equal(reconcile(base.library, local, base.library), base.library)
+    );
   }
   run();
   const timer = setInterval(run, 2500);

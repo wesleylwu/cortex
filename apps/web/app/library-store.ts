@@ -26,6 +26,7 @@ export type Version = {
 };
 type CanvasCourse = { origin: string; courseId: string };
 export type SavedGuide = {
+  localOnly?: boolean;
   canvas?: CanvasCourse;
   id: string;
   title: string;
@@ -117,6 +118,30 @@ export function openLibrary(owner: string) {
     preferences: "id",
     settings: "id",
   });
+  // Earlier creators stored the section title as the claim for offline
+  // outlines. Protect unsynced drafts of those guides on first upgrade.
+  db.version(4)
+    .stores({})
+    .upgrade(async (tx) => {
+      const base = await tx.table("sync").get("base");
+      const synced = new Set(base?.library.guides.map((g: SavedGuide) => g.id));
+      await tx
+        .table<SavedGuide, string>("guides")
+        .toCollection()
+        .modify((g) => {
+          if (
+            !synced.has(g.id) &&
+            g.versions.some((v) =>
+              v.citations.some(
+                (c) =>
+                  c.claim &&
+                  v.sections?.[c.section ?? 0]?.startsWith(c.claim + "\n"),
+              ),
+            )
+          )
+            g.localOnly = true;
+        });
+    });
   const removed = db.table<boolean, string>("removed");
   const preferences = db.table<Preference, string>("preferences");
   const sync = db.table<{ revision: number; library: Snapshot }, string>(
@@ -152,16 +177,18 @@ export function purgeExpired({
   removed,
 }: ReturnType<typeof openLibrary>) {
   return db.transaction("rw", guides, removed, async () => {
-    const ids = await guides
+    const expired = await guides
       .where("trashed")
       .belowOrEqual(expiryCutoff())
-      .primaryKeys();
-    if (!ids.length) return;
-    await removed.bulkPut(
-      ids.map(() => true),
-      ids,
-    );
-    await guides.bulkDelete(ids);
+      .toArray();
+    if (!expired.length) return;
+    const synced = expired.filter((g) => !g.localOnly).map((g) => g.id);
+    if (synced.length)
+      await removed.bulkPut(
+        synced.map(() => true),
+        synced,
+      );
+    await guides.bulkDelete(expired.map((g) => g.id));
   });
 }
 
@@ -190,7 +217,7 @@ export async function applyGuideAction(
           guide.trashed <= expiryCutoff() ||
           action === "Delete permanently"
         ) {
-          await removed.put(true, id);
+          if (!guide.localOnly) await removed.put(true, id);
           await guides.delete(id);
         } else if (action === "Restore")
           await guides.update(id, { trashed: undefined });

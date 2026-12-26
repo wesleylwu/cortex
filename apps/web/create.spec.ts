@@ -70,6 +70,10 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   await expect(first).not.toBeChecked();
   await expect(page.getByText(/Reconnect 3/)).toBeVisible();
   await page.getByLabel("Generation mode").selectOption("ai");
+  await expect(page.getByText(/approximately .* text tokens/)).toBeVisible();
+  await expect(page.getByText(/Google may retain and review/)).toBeVisible();
+  await page.getByText("Exact request to Cortex").click();
+  await expect(page.getByText(/"public_or_synthetic":/)).toBeVisible();
   const approve = page.getByLabel(/I confirm/);
   const submit = page.getByText("Generate with Gemini");
   await approve.check();
@@ -161,7 +165,7 @@ test("drafts follow the pilot and course across a browser restart", async ({
     await expect(page.getByLabel("Paste notes")).toHaveValue("Biology notes");
     await expect(page.getByLabel("Depth")).toHaveValue("Detailed");
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByText("Sign out").click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page
       .getByLabel("Email address", { exact: true })
       .fill("ben@example.org");
@@ -335,4 +339,39 @@ test("a second tab cannot replace a pending guide and cancellation keeps the dra
   await expect(page.getByLabel("Paste notes")).toHaveValue(
     "Public example for cancellation.",
   );
+});
+
+test("monthly exhaustion blocks submission while saved guides remain readable", async ({
+  page,
+}) => {
+  await page.route("**/api/generate?usage", (r) =>
+    r.fulfill({
+      json: {
+        used: 0,
+        limit: 10,
+        blocked: false,
+        reset: 1800000000,
+        monthly_used: 2,
+        monthly_limit: 2,
+        monthly_reset: 1801000000,
+      },
+    }),
+  );
+  await start(page);
+  await page.getByLabel("Paste notes").fill("Fictional sunlight.");
+  await page.getByText("Save offline outline").click();
+  await page.getByText("Back to library").click();
+  await page.getByRole("button", { name: "Create study guide" }).click();
+  await page.getByLabel("Paste notes").fill("Synthetic rainfall.");
+  await page.getByLabel("Generation mode").selectOption("ai");
+  await expect(
+    page.getByRole("status").filter({ hasText: /Monthly limit reached/ }),
+  ).toBeVisible();
+  await page.getByLabel(/I confirm/).check();
+  await expect(page.getByText("Generate with Gemini")).toBeDisabled();
+  await page.getByText("Back to library").click();
+  await page.getByRole("button", { name: "Study guide", exact: true }).click();
+  await expect(
+    page.getByText("Fictional sunlight.", { exact: true }).first(),
+  ).toBeVisible();
 });

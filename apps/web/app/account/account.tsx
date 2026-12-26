@@ -189,7 +189,7 @@ function Workspace({
     if (
       (synced === false || (account && privateDraftKeys(account.id).length)) &&
       !confirm(
-        "Sign out and discard local drafts, pending job recovery data and any unsynced changes on this device?",
+        "Sign out and discard offline outlines, local drafts, pending job recovery data and any unsynced changes on this device?",
       )
     )
       return;
@@ -301,17 +301,16 @@ function Workspace({
         <>
           <p className="break-all">{account.email}</p>
           <small>{syncStatus}</small>
-          <Button
-            onClick={() => {
-              receive(undefined);
-              setLibrary(!library);
-            }}
-          >
-            {library ? "Back to account" : "Open library"}
-          </Button>
+          {!library && (
+            <Button onClick={() => setLibrary(true)}>Open library</Button>
+          )}
           {library ? (
             <Library
               key={incoming?.draft?.id ?? incoming?.id}
+              back={() => {
+                receive(undefined);
+                setLibrary(false);
+              }}
               incoming={incoming}
               token={token}
               owner={account.id}
@@ -327,8 +326,8 @@ function Workspace({
               <section>
                 <h3>Start with a PDF</h3>
                 <p>
-                  Save a course PDF to your device. Website uploads are coming
-                  soon and will work without the extension.
+                  Open your library and choose Create study guide to select PDFs
+                  or paste notes. No extension is needed.
                 </p>
               </section>
               <section>
