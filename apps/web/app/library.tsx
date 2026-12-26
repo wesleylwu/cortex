@@ -1,3 +1,4 @@
+import type { Preset, Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
@@ -25,9 +26,17 @@ export function Library({
   const [canvas, setCanvas] = useState(incoming?.draft);
   const [creating, create] = useState(!!canvas);
   const [snapshot, setItems] = useState<{
+    theme?: Preference;
+    presets: Preset[];
     items: SavedGuide[];
     courses: Course[];
   }>();
+  useEffect(() => {
+    document.documentElement.dataset.theme = snapshot?.theme?.value ?? "light";
+    return () => {
+      delete document.documentElement.dataset.theme;
+    };
+  }, [snapshot?.theme?.value]);
   const courses = snapshot?.courses ?? [];
   const byId = new Map(courses.map((c) => [c.id, c]));
   const items = snapshot?.items.map((g) => {
@@ -57,7 +66,7 @@ export function Library({
   const [error, setError] = useState("");
   const [selected, select] = useState(incoming?.id ?? "");
   useEffect(() => {
-    const { db, guides, courses } = openLibrary(owner);
+    const { db, guides, courses, preferences, settings } = openLibrary(owner);
     let active = true;
     const purge = () =>
       purgeExpired(guides).catch(
@@ -66,7 +75,9 @@ export function Library({
     purge();
     const timer = setInterval(purge, 60000);
     const subscription = liveQuery(() =>
-      db.transaction("r", guides, courses, async () => ({
+      db.transaction("r", guides, courses, preferences, settings, async () => ({
+        theme: await preferences.get("theme"),
+        presets: await settings.toArray(),
         items: await guides.toArray(),
         courses: await courses.toArray(),
       })),
@@ -169,7 +180,33 @@ export function Library({
       {!guide && (
         <>
           <h1>{home ? "Home" : "Library"}</h1>
-          <p>Saved on this device only</p>
+          <p>
+            Saved guides and citation excerpts sync to your account. Files and
+            private drafts stay on this device.
+          </p>
+          <label>
+            Theme{" "}
+            <select
+              value={snapshot?.theme?.value ?? "light"}
+              onChange={async (e) => {
+                const library = openLibrary(owner);
+                try {
+                  await library.preferences.put({
+                    id: "theme",
+                    value: e.target.value as Preference["value"],
+                  });
+                } catch {
+                  setError("Could not save theme.");
+                } finally {
+                  library.db.close();
+                }
+              }}
+            >
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System</option>
+            </select>
+          </label>
         </>
       )}
       {error && <p role="alert">{error}</p>}
@@ -180,6 +217,7 @@ export function Library({
       )}
       {creating ? (
         <Creator
+          presets={snapshot?.presets ?? []}
           canvas={canvas}
           owner={owner}
           generation={generation}

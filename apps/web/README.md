@@ -17,19 +17,31 @@ build. The root build command still packages the extension.
 ## Private pilot
 
 Open /account for sign-in. The sample workspace at / stays independent.
-Only school, academic term and setup completion are saved in Supabase
-Auth user metadata. Treat these as user-editable preferences. They never
-grant access. Guide creation and Chrome connection are guidance only.
+School and term setup use Supabase Auth metadata. Only the verified Auth
+ID and the server pilot list grant access.
 
-After sign-in, choose **Open library** to browse personal guides. Each
-verified account has a separate IndexedDB database in this browser profile.
-Sign-out hides the library and keeps local data. Anyone with access to
-the browser profile can inspect its storage. Clearing site data removes
-local guides. There is no cloud backup yet.
+Apply [the library migration](../../supabase/migrations/202612250001_library.sql)
+in the Supabase SQL editor before enabling sync. The server uses its secret
+key for library access and account deletion. Browsers cannot call the database
+function directly. Each account has a revisioned snapshot and a separate
+IndexedDB cache. Deleting the Auth user cascades to the snapshot.
 
-Trash is recoverable for 30 days. Expired entries are removed when the
-library opens and periodically while it stays open. The Playwright library
-tests save fictional guides in an isolated profile and restart Chrome.
+Choose **Open library**. Saved guides, evidence excerpts, progress, course
+organization, library theme and explicitly saved templates sync automatically.
+**Save template** stores the guide settings without instructions. Original
+files and private drafts stay in this browser. Use a private browser profile
+because anyone with access to site storage can inspect local data.
+
+For offline restarts use a production build on HTTPS or localhost. Visit
+/account online first, stay signed in and reopen the same URL with a valid
+session. The reader caches the public app shell separately from account data.
+Reconnect to sync changes. Concurrent guide edits appear in **Guide version**
+under **Conflict**. Sign-out clears the library cache. Wait for sync before
+signing out to avoid discarding unsent changes.
+
+Trash is recoverable for 30 days. The browser and server remove expired
+guides on access. The server retains deleted IDs so stale devices cannot
+restore purged content. A disconnected device learns of deletion on sync.
 
 Use a dedicated Supabase project. Enable Google and email magic links,
 disable public signups and pre-provision each invited student's confirmed
@@ -80,7 +92,7 @@ the guide. Escape returns focus to the reference. You can inspect excerpts
 without reconnecting the original file. A genuine excerpt can contradict
 the generated text, so claims remain flagged for review.
 
-The reader saves your place on this device when scrolling stops. Choose
+The reader saves your place when scrolling stops. Choose
 **Understood** or **Needs review** separately for each section. Each guide
 version keeps its own progress. Older guides without saved section boundaries
 appear as one section.

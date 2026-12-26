@@ -160,6 +160,7 @@ test("drafts follow the pilot and course across a browser restart", async ({
       .selectOption({ label: "BIO · Fall" });
     await expect(page.getByLabel("Paste notes")).toHaveValue("Biology notes");
     await expect(page.getByLabel("Depth")).toHaveValue("Detailed");
+    page.once("dialog", (dialog) => dialog.accept());
     await page.getByText("Sign out").click();
     await page
       .getByLabel("Email address", { exact: true })

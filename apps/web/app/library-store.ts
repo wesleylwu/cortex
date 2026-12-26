@@ -1,3 +1,4 @@
+import type { Preference, Preset, Snapshot } from "./snapshot";
 import Dexie from "dexie";
 
 type Citation = {
@@ -15,6 +16,7 @@ type Citation = {
 export type Assessment = "unmarked" | "review" | "understood";
 export type Position = { section: number; fraction: number; percent: number };
 export type Version = {
+  conflictTitle?: string;
   position?: Position;
   study?: Record<number, Assessment>;
   content: string;
@@ -104,9 +106,15 @@ export function openLibrary(owner: string) {
         });
       }
     });
+  db.version(3).stores({ sync: "", preferences: "id", settings: "id" });
+  const preferences = db.table<Preference, string>("preferences");
+  const sync = db.table<{ revision: number; library: Snapshot }, string>(
+    "sync",
+  );
+  const settings = db.table<Preset, string>("settings");
   const courses = db.table<Course, string>("courses");
   const guides = db.table<SavedGuide, string>("guides");
-  return { db, guides, courses };
+  return { db, guides, courses, sync, settings, preferences };
 }
 
 // Insert only. A repeated ID must never overwrite the original guide.

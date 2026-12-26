@@ -1,0 +1,186 @@
+import { expect, test } from "@playwright/test";
+import pilots from "./pilot-fixture.json";
+
+test("library requests enforce the authenticated pilot on reads and writes", async ({
+  request,
+}) => {
+  for (const [token, status] of [
+    ["invalid", 401],
+    ["guest", 403],
+    ["ben", 403],
+  ] as const) {
+    for (const method of ["GET", "PUT"]) {
+      const response = await request.fetch(
+        "/api/library?owner=" + pilots.sync,
+        {
+          method,
+          headers: { Authorization: "Bearer " + token },
+          data:
+            method === "PUT"
+              ? { revision: 0, guides: [], courses: [] }
+              : undefined,
+        },
+      );
+      expect(response.status()).toBe(status);
+    }
+  }
+});
+
+import { seed } from "./library-fixture";
+import type { Page } from "@playwright/test";
+async function login(page: Page, name = "sync") {
+  await page.goto("/account");
+  const email = name + "@example.org";
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByText("Send magic link").click();
+  await expect(page.getByText(/Check your email/)).toBeVisible();
+  await page.goto(
+    await (
+      await page.request.get("http://127.0.0.1:3182/inbox", {
+        params: { email },
+      })
+    ).json(),
+  );
+  await page.getByText("Open library").click();
+}
+test("a second profile merges offline edits and cannot restore a permanently deleted copy", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  await login(page);
+  await seed(page, pilots.sync);
+  await page.getByLabel("Theme").selectOption("dark");
+  await page.getByText("Forest ecology").click();
+  await page
+    .getByLabel("Study progress for Canopy gaps")
+    .selectOption("Understood");
+  await expect(page.getByText("1 of 4 understood")).toBeVisible();
+  await page.getByText("Back to library").click();
+  const other = await browser.newPage({ baseURL });
+  try {
+    await login(other);
+    await expect(other.getByText("Forest ecology")).toBeVisible();
+    await expect(other.getByLabel("Theme")).toHaveValue("dark");
+    await other.getByText("Forest ecology").click();
+    await expect(
+      other.getByLabel("Study progress for Canopy gaps"),
+    ).toHaveValue("understood", { timeout: 10000 });
+    await expect(
+      other.getByText("Saplings tolerate shade.", { exact: true }),
+    ).toBeVisible();
+    await other.getByText("Back to library").click();
+    await other.context().setOffline(true);
+    await other.getByText("Favorite", { exact: true }).first().click();
+    page.once("dialog", (d) => d.accept("New title"));
+    await page.getByText("Rename").first().click();
+    await expect(page.getByText("New title")).toBeVisible();
+    const remote = async () =>
+      (
+        await (
+          await page.request.get("/api/library?owner=" + pilots.sync, {
+            headers: { Authorization: "Bearer sync" },
+          })
+        ).json()
+      ).library.guides;
+    await expect
+      .poll(remote)
+      .toContainEqual(expect.objectContaining({ title: "New title" }));
+    await other.context().setOffline(false);
+    await expect
+      .poll(remote)
+      .toContainEqual(
+        expect.objectContaining({ title: "New title", favorite: true }),
+      );
+    await expect(other.getByText("New title")).toBeVisible();
+    await other.context().setOffline(true);
+    other.once("dialog", (d) => d.accept("Offline title"));
+    await other.getByText("Rename").first().click();
+    await expect(other.getByText("Offline title")).toBeVisible();
+    page.once("dialog", (d) => d.accept("Online title"));
+    await page.getByText("Rename").first().click();
+    await expect
+      .poll(remote)
+      .toContainEqual(expect.objectContaining({ title: "Online title" }));
+    await other.context().setOffline(false);
+    await other.getByText("Online title").click();
+    await expect(other.getByLabel("Guide version")).toContainText(
+      "Conflict · Offline title",
+    );
+    await other.getByText("Back to library").click();
+    await other.context().setOffline(true);
+    await page.getByText("Move to trash").first().click();
+    await page.getByText("Trash", { exact: true }).click();
+    await expect
+      .poll(remote)
+      .toContainEqual(expect.objectContaining({ trashed: expect.any(Number) }));
+    await page.getByText("Restore").click();
+    await expect
+      .poll(async () =>
+        (await remote()).some((g: { trashed?: number }) => g.trashed),
+      )
+      .toBe(false);
+    await page.getByText("All guides").click();
+    await page.getByText("Move to trash").first().click();
+    await page.getByText("Trash", { exact: true }).click();
+    page.once("dialog", (d) => d.accept());
+    await page.getByText("Delete permanently").click();
+    await expect.poll(remote).toHaveLength(1);
+    await other.context().setOffline(false);
+    await expect(other.getByText("Online title")).toHaveCount(0);
+    await expect(remote()).resolves.toHaveLength(1);
+    await page.getByText("All guides").click();
+    await page.getByText("Create study guide", { exact: true }).click();
+    await page
+      .getByLabel("Paste notes")
+      .fill("Do not synchronize my private draft");
+    await page.getByLabel("Instructions").fill("private instructions");
+    await page.getByLabel("Depth").selectOption("Detailed");
+    page.once("dialog", (d) => d.accept("Midterm"));
+    await page.getByText("Save template").click({ timeout: 3000 });
+    await other.getByText("Create study guide", { exact: true }).click();
+    await other.getByLabel("Saved presets").selectOption({ label: "Midterm" });
+    await expect(other.getByLabel("Depth")).toHaveValue("Detailed");
+    await expect(other.getByLabel("Instructions")).toHaveValue("");
+    await expect(other.getByLabel("Paste notes")).toHaveValue("");
+    await page.getByText("Sign out").click();
+    await expect(page.getByText("Continue with Google")).toBeVisible();
+    await login(page, "ben");
+    await expect(page.getByText("No saved guides yet")).toBeVisible();
+  } finally {
+    await other.close();
+  }
+});
+
+test("expired trash cannot return in a later upload", async ({ request }) => {
+  const url = "/api/library?owner=" + pilots.expiry;
+  const headers = { Authorization: "Bearer expiry" };
+  const guide = {
+    id: "expired",
+    title: "Expired",
+    versions: [{ content: "Secret", citations: [] }],
+  };
+  for (const revision of [0, 1]) {
+    const response = await request.put(url, {
+      headers,
+      data: {
+        revision,
+        library: {
+          guides: [
+            {
+              ...guide,
+              trashed: revision ? undefined : Date.now() - 31 * 86400000,
+            },
+          ],
+          courses: [],
+          preferences: [],
+          settings: [],
+          deleted: [],
+        },
+      },
+    });
+    expect(response.status()).toBe(200);
+    expect((await response.json()).library.guides).toEqual([]);
+  }
+});

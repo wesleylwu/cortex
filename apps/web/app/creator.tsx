@@ -1,3 +1,4 @@
+import type { Preset } from "./snapshot";
 import {
   readFile,
   fingerprint,
@@ -17,7 +18,12 @@ import {
   outline,
   verifiedSections,
 } from "../../extension/components/composition";
-import { defaultColor, saveGuide, type Course } from "./library-store";
+import {
+  defaultColor,
+  openLibrary,
+  saveGuide,
+  type Course,
+} from "./library-store";
 import { courseLabel } from "./courses";
 import { Button } from "./button";
 
@@ -114,6 +120,7 @@ export async function quickOutline(
 }
 
 type Props = {
+  presets: Preset[];
   canvas?: CanvasDraft;
   owner: string;
   generation: ReturnType<typeof useGeneration>;
@@ -163,6 +170,7 @@ export function Creator(props: Props) {
 }
 
 function Editor({
+  presets,
   canvas,
   owner,
   generation,
@@ -417,6 +425,47 @@ function Editor({
       {!!notes.trim() && tooShort(notes) && (
         <p>Notes omitted. Enter at least eight characters.</p>
       )}
+      <label>
+        Saved presets
+        <select
+          value=""
+          onChange={(e) => {
+            const preset = presets.find((p) => p.id === e.target.value);
+            if (preset)
+              edit({
+                settings: {
+                  ...preset.value,
+                  instructions: settings.instructions,
+                },
+              });
+          }}
+        >
+          <option value="">Apply saved settings</option>
+          {presets.map((p) => (
+            <option key={p.id}>{p.id}</option>
+          ))}
+        </select>
+      </label>
+      <button
+        onClick={async () => {
+          const id = prompt("Template name")?.trim();
+          if (!id) return;
+          const library = openLibrary(owner);
+          const { template, depth, order, include, supplemental } = settings;
+          try {
+            await library.settings.put({
+              id,
+              value: { template, depth, order, include, supplemental },
+            });
+          } catch {
+            fail("Could not save template.");
+          } finally {
+            library.db.close();
+          }
+        }}
+      >
+        Save template
+      </button>
       <GuideSettings
         value={settings}
         change={(settings) => edit({ settings })}
