@@ -364,7 +364,9 @@ test("monthly exhaustion blocks submission while saved guides remain readable", 
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("Synthetic rainfall.");
   await page.getByLabel("Generation mode").selectOption("ai");
-  await expect(page.getByText(/Monthly limit reached/)).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: /Monthly limit reached/ }),
+  ).toBeVisible();
   await page.getByLabel(/I confirm/).check();
   await expect(page.getByText("Generate with Gemini")).toBeDisabled();
   await page.getByText("Back to library").click();

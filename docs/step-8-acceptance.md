@@ -3,6 +3,7 @@
 [Issue #17](https://github.com/wesleylwu/cortex/issues/17) defines the numbered stories. Each row gives a check and its evidence. Run `pnpm test:web` from the repository root. A suite name such as **library** means `apps/web/library.spec.ts`. **Side panel** uses `node apps/extension/tests/sidepanel.mjs` after the extension build. **Jobs** uses `uv run --directory apps/api python -m unittest test_jobs`.
 
 Local verification passed on the Step 8 follow-up branch with 34 Playwright tests, 17 API tests, six packaged extension checks, TypeScript and production builds.
+A separate 375 px Chrome run with reduced motion measured a 375 px document width both before and after collapsing the signed-in sidebar. Control K focused Search library. The local account page recorded first contentful paint at 244 ms in that single run.
 
 The local checks use fictional material and simulated services. Two independent Chrome profiles stand in for devices. They cannot verify hosted permissions, actual email delivery, physical devices or spoken announcements. Keep [#27](https://github.com/wesleylwu/cortex/issues/27) open through the [private pilot](private-pilot.md).
 

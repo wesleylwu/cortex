@@ -18,7 +18,9 @@ export function Library({
   owner,
   token,
   incoming,
+  back,
 }: {
+  back: () => void;
   incoming?: { draft?: CanvasDraft; id: string };
   owner: string;
   token: string;
@@ -141,7 +143,6 @@ export function Library({
         (home &&
           feed === "In progress" &&
           !(g.progress > 0 && g.progress < 100)) ||
-        (home && feed === "Favorites" && !g.favorite) ||
         trash !== (g.trashed !== undefined) ||
         (tab === "Favorites" && !g.favorite)
       )
@@ -180,7 +181,10 @@ export function Library({
   const theme = useRef<HTMLSelectElement>(null);
   const coursePanel = useRef<HTMLDivElement>(null);
 
-  function navigate(destination: string) {
+  function navigate(
+    destination:
+      (typeof commands)[number] | "All guides" | "Archived" | "In progress",
+  ) {
     filter(empty);
     switch (destination) {
       case "Keyboard shortcuts":
@@ -195,6 +199,10 @@ export function Library({
       case "Courses":
         expand(true);
         requestAnimationFrame(() => coursePanel.current?.focus());
+        break;
+      case "In progress":
+        setTab("Home");
+        setFeed(destination);
         break;
       case "Recent":
       case "Home":
@@ -256,6 +264,11 @@ export function Library({
       aria-label="Study guides"
       className="grid gap-4 min-w-0 wrap-anywhere"
     >
+      {(creating || guide) && (
+        <button className="link justify-self-start" onClick={back}>
+          Back to account
+        </button>
+      )}
       {!guide && (
         <>
           <h1>{home ? "Home" : "Library"}</h1>
@@ -331,6 +344,39 @@ export function Library({
             role="navigation"
             aria-label="Library sidebar"
           >
+            <div className="grid gap-1 mb-4 border-b pb-4 [&_button]:text-left [&_button]:rounded-lg [&_button]:p-2">
+              <button
+                className="link"
+                disabled={!snapshot}
+                onClick={() => create(true)}
+              >
+                Create study guide
+              </button>
+              {(
+                [
+                  "Home",
+                  "All guides",
+                  "Recent",
+                  "In progress",
+                  "Favorites",
+                  "Archived",
+                  "Trash",
+                ] as const
+              ).map((destination) => (
+                <button
+                  key={destination}
+                  className="aria-pressed:bg-[var(--active)] aria-pressed:font-semibold"
+                  aria-pressed={
+                    home ? feed === destination : tab === destination
+                  }
+                  onClick={() => navigate(destination)}
+                >
+                  {destination}
+                </button>
+              ))}
+              <button onClick={() => navigate("Settings")}>Settings</button>
+              <button onClick={back}>Back to account</button>
+            </div>
             <Courses
               owner={owner}
               courses={ranked}
@@ -369,48 +415,11 @@ export function Library({
                 Close
               </button>
             </dialog>
-            <button
-              className="link justify-self-start"
-              disabled={!snapshot}
-              onClick={() => create(true)}
-            >
-              Create study guide
-            </button>
-            <div className="tabs flex-wrap">
-              {[
-                "Home",
-                "All guides",
-                ...(home ? [] : ["Favorites"]),
-                "Archived",
-                "Trash",
-              ].map((t) => (
-                <button
-                  key={t}
-                  aria-pressed={t === tab}
-                  onClick={() => navigate(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
             {trash && (
               <p>Guides are permanently deleted after {retentionDays} days.</p>
             )}
             {home ? (
-              <>
-                <h2>{feed === "Recent" ? "Continue studying" : feed}</h2>
-                <div className="tabs">
-                  {["Recent", "In progress", "Favorites"].map((f) => (
-                    <button
-                      key={f}
-                      aria-pressed={feed === f}
-                      onClick={() => setFeed(f)}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </>
+              <h2>{feed === "Recent" ? "Continue studying" : feed}</h2>
             ) : (
               <>
                 <input

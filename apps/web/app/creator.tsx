@@ -519,7 +519,7 @@ function Editor({
             hours. Reopen this library on this device within 24 hours to save
             it.
           </p>
-          <p>One job · {generation.allowance}</p>
+          <p role="status">One job · {generation.allowance}</p>
           <p>
             Cortex verifies your session. Only the numbered text, locations and
             settings below go to Google. Check for identifying text. Quote

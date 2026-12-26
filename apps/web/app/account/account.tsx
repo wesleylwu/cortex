@@ -301,17 +301,16 @@ function Workspace({
         <>
           <p className="break-all">{account.email}</p>
           <small>{syncStatus}</small>
-          <Button
-            onClick={() => {
-              receive(undefined);
-              setLibrary(!library);
-            }}
-          >
-            {library ? "Back to account" : "Open library"}
-          </Button>
+          {!library && (
+            <Button onClick={() => setLibrary(true)}>Open library</Button>
+          )}
           {library ? (
             <Library
               key={incoming?.draft?.id ?? incoming?.id}
+              back={() => {
+                receive(undefined);
+                setLibrary(false);
+              }}
               incoming={incoming}
               token={token}
               owner={account.id}

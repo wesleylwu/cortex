@@ -328,8 +328,23 @@ test("signed-in shortcuts navigate without interrupting typing", async ({
   page,
 }) => {
   await enter(page);
-  await page.getByText("Home", { exact: true }).click();
+  const sidebar = page.getByRole("navigation", { name: "Library sidebar" });
+  for (const name of [
+    "Create study guide",
+    "Recent",
+    "Favorites",
+    "All guides",
+    "Settings",
+    "Trash",
+    "Back to account",
+  ]) {
+    await expect(
+      sidebar.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+  }
+  await sidebar.getByText("Home", { exact: true }).click();
   await page.keyboard.press("[");
+  await expect(sidebar).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Open sidebar" }),
   ).toBeFocused();
