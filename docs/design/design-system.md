@@ -1,18 +1,28 @@
 # Design system
 
-Cortex should feel calm during exam week. Use Simplify as a reference for approachable spacing, legible hierarchy and friendly illustrations. Give Cortex its own curved, interconnected brain mark and coral palette.
+Use white surfaces, spacious layouts and Geist Sans with heavier headings. Pair a lowercase cortex wordmark with a compact soft-red symbol that works alone as a favicon and extension icon. Use small, original illustrations for onboarding, empty states and generation success. No mascot.
 
 | Color | Value | Role |
 | --- | --- | --- |
-| Soft coral | #E86B6B | Brand, active accents and controls |
-| Blush | #FCE8E8 | Selected surfaces |
-| Peach | #F5C6A5 | Secondary callouts |
-| Sage | #A8C5B5 | Completion and success |
-| Warm white | #FDFCFB | Light canvas |
-| Charcoal | #29272B | Text and dark surfaces |
+| Soft red | #E86A6A | Brand |
+| Deep coral | #D95353 | Active controls |
+| Blush | #FDECEC | Selection |
+| White | #FFFFFF | Main surface |
+| Off-white | #FAFAFB | Secondary surfaces |
+| Charcoal | #252528 | Primary text |
+| Slate | #71717A | Secondary text |
+| Lavender | #EDE9FE | Course accents |
+| Mint | #DCFCE7 | Success and course accents |
+| Butter yellow | #FEF3C7 | Highlights and course accents |
 
-Use dark ink on pale fills. Check contrast on every control and use a deeper red where necessary for readable text. Pair status color with a label and icon. Support light, dark and system preference.
+Use deeper shades for contrast where needed. Pair status color with labels and Lucide icons. Default to light mode and offer dark and system themes. Keep reading lines comfortable and use extra width for evidence and navigation.
 
-Use Geist or Inter, Lucide icons, comfortable line spacing, rounded surfaces, subtle shadows and restrained pastel line illustrations. Keep long-form reading widths comfortable on large screens. Use extra width for evidence and navigation.
+The collapsible white sidebar contains Create study guide, Home, Library, Courses, Favorites, Recent, course shortcuts, Trash, Settings and account controls. Use subtle borders and a blush active state. Compact white guide cards show a pastel course accent, course, title, last opened date, source count, reading progress, favorite and actions.
 
-Make controls keyboard accessible with visible focus and accessible names. Announce status changes, honor reduced motion and keep transitions subtle. Include empty, loading, partial, offline and error states. Reserve skeletons for actual loading.
+Use visible keyboard focus, accessible names and announced status changes. Support Command K for search and commands, Command / for shortcuts, and Control equivalents on Windows. Use [ for sidebar collapse, Escape for dismissal and N for creation. Disable single-key shortcuts in text fields.
+
+Use subtle hover, sidebar, navigation, progress and success transitions. Honor reduced motion. Include empty, loading, partial, offline and error states. Reserve skeletons for actual loading.
+
+## Website home
+
+Use the [approved A and C combination](dashboard/Home.png) as the visual direction. Keep A’s white canvas, personalized greeting and compact guide cards under **Continue studying**. Give each card a pastel course header from C. Below, offer **Recent**, **In progress**, **Favorites** and a filter control above the guide list.

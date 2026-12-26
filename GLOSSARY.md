@@ -1,6 +1,6 @@
 # Cortex
 
-Cortex helps students study from course materials they select in Canvas.
+Cortex helps students study from materials they select in Canvas or upload directly.
 
 ## Language
 
@@ -69,6 +69,18 @@ An optional explanation in a **study guide** that draws on knowledge beyond the 
 _Avoid_: Course content
 
 ### Studying
+
+**Academic term**:
+The period in which a student takes a group of courses, such as Winter 2027.
+
+**Course**:
+A class taken in one **academic term**. Taking the same class again in another term creates a separate course.
+
+**Study workspace**:
+The place where a student creates, organizes and reads **study guides** across courses.
+
+**Library**:
+The collection of a student's saved **study guides** across courses.
 
 **Reading progress**:
 How far a student has read in a **study guide**, including where they left off.
