@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { accountURL } from "../canvas/account";
 import type { Settings } from "../canvas/panel";
 import type { Result } from "../extraction/sources";
 import { createGuide, inputs, openGuide } from "./generate";
@@ -79,7 +80,7 @@ export function Generation({
   return (
     <div className="generation">
       <h2>Create a study guide</h2>
-      {(safe || pdfMode) && (
+      {!accountURL.startsWith("https://") && (safe || pdfMode) && (
         <label>
           Generation mode
           <select
