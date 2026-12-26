@@ -3,7 +3,8 @@ import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
-import { useEffect, useState } from "react";
+import { commands } from "./navigation";
+import { useEffect, useState, useRef } from "react";
 import { liveQuery } from "dexie";
 import {
   applyGuideAction,
@@ -172,6 +173,84 @@ export function Library({
     select(id);
   });
   const guide = items?.find((g) => g.id === selected);
+  const [expanded, expand] = useState(true);
+  const sidebar = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const help = useRef<HTMLDialogElement>(null);
+  const theme = useRef<HTMLSelectElement>(null);
+  const coursePanel = useRef<HTMLDivElement>(null);
+
+  function navigate(destination: string) {
+    filter(empty);
+    switch (destination) {
+      case "Keyboard shortcuts":
+        help.current?.showModal();
+        break;
+      case "Create study guide":
+        create(true);
+        break;
+      case "Settings":
+        theme.current?.focus();
+        break;
+      case "Courses":
+        expand(true);
+        requestAnimationFrame(() => coursePanel.current?.focus());
+        break;
+      case "Recent":
+      case "Home":
+        setTab("Home");
+        setFeed("Recent");
+        break;
+      default:
+        setTab(destination === "Library" ? "All guides" : destination);
+    }
+  }
+
+  useEffect(() => {
+    if (creating || guide || !snapshot) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.isComposing || e.altKey || e.repeat || help.current?.open) return;
+      const key = e.key.toLowerCase();
+      if (e.metaKey || e.ctrlKey) {
+        if (key === "k") {
+          e.preventDefault();
+          setTab("All guides");
+          const focusSearch = () => {
+            search.current?.focus();
+            search.current?.select();
+          };
+          if (search.current) focusSearch();
+          else requestAnimationFrame(focusSearch);
+        } else if (key === "/") {
+          e.preventDefault();
+          help.current?.showModal();
+        }
+        return;
+      }
+      if (key === "escape" && e.target === search.current) {
+        filter((current) => ({ ...current, query: "" }));
+        search.current?.blur();
+        return;
+      }
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.closest("input,textarea,select"))
+      )
+        return;
+      if (key === "[") {
+        expand((current) => !current);
+        sidebar.current?.focus();
+      }
+      if (key === "n") {
+        e.preventDefault();
+        create(true);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [creating, guide, snapshot]);
+
   return (
     <section
       aria-label="Study guides"
@@ -181,12 +260,13 @@ export function Library({
         <>
           <h1>{home ? "Home" : "Library"}</h1>
           <p>
-            Saved guides and citation excerpts sync to your account. Files and
-            private drafts stay on this device.
+            Offline outlines, files and drafts stay on this device. Other guides
+            and citation excerpts sync to your account.
           </p>
           <label>
             Theme{" "}
             <select
+              ref={theme}
               value={snapshot?.theme?.value ?? "light"}
               onChange={async (e) => {
                 const library = openLibrary(owner);
@@ -237,16 +317,58 @@ export function Library({
           close={() => select("")}
         />
       ) : (
-        <div className="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
-          <Courses
-            owner={owner}
-            courses={ranked}
-            choose={(c) => {
-              filter({ ...empty, course: c.id });
-              setTab(c.archived ? "Archived" : "All guides");
-            }}
-          />
+        <div
+          className={
+            expanded
+              ? "grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]"
+              : "grid min-w-0"
+          }
+        >
+          <div
+            hidden={!expanded}
+            ref={coursePanel}
+            tabIndex={-1}
+            role="navigation"
+            aria-label="Library sidebar"
+          >
+            <Courses
+              owner={owner}
+              courses={ranked}
+              choose={(c) => {
+                filter({ ...empty, course: c.id });
+                setTab(c.archived ? "Archived" : "All guides");
+              }}
+            />
+          </div>
           <div className="grid content-start gap-4 min-w-0">
+            <div className="flex flex-wrap gap-4">
+              <button
+                ref={sidebar}
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {expanded ? "Close sidebar" : "Open sidebar"}
+              </button>
+              <button onClick={() => help.current?.showModal()}>
+                Keyboard shortcuts
+              </button>
+            </div>
+            <dialog
+              className="m-auto rounded-2xl p-6 max-w-sm bg-[var(--paper)] text-inherit open:grid gap-4 backdrop:bg-black/40"
+              ref={help}
+              aria-labelledby="shortcut-title"
+            >
+              <h2 id="shortcut-title">Keyboard shortcuts</h2>
+              <p>⌘ or Ctrl + K opens search. Type a command and press Enter.</p>
+              <p>{commands.join(" · ")}</p>
+              <p>
+                ⌘ or Ctrl + / opens shortcuts. [ toggles the sidebar. N creates
+                a guide. Escape dismisses shortcuts or clears search.
+              </p>
+              <button className="link" onClick={() => help.current?.close()}>
+                Close
+              </button>
+            </dialog>
             <button
               className="link justify-self-start"
               disabled={!snapshot}
@@ -265,11 +387,7 @@ export function Library({
                 <button
                   key={t}
                   aria-pressed={t === tab}
-                  onClick={() => {
-                    filter(empty);
-                    setFeed("Recent");
-                    setTab(t);
-                  }}
+                  onClick={() => navigate(t)}
                 >
                   {t}
                 </button>
@@ -296,6 +414,17 @@ export function Library({
             ) : (
               <>
                 <input
+                  ref={search}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                    const command = commands.find(
+                      (c) => c.toLowerCase() === query,
+                    );
+                    if (command) {
+                      e.currentTarget.blur();
+                      navigate(command);
+                    }
+                  }}
                   type="search"
                   className="border rounded-lg p-3"
                   aria-label="Search library"
@@ -377,6 +506,7 @@ export function Library({
               {results.map((g) => (
                 <article className="lavender min-w-0" key={g.id}>
                   <header style={{ borderLeft: "5px solid " + g.color }}>
+                    {g.localOnly && "This device only · "}
                     {g.pinned && "Pinned · "}
                     {g.course} · {g.term}
                   </header>

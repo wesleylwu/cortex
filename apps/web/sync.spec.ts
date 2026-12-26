@@ -145,7 +145,7 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await expect(other.getByLabel("Instructions")).toHaveValue("");
     await expect(other.getByLabel("Paste notes")).toHaveValue("");
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByText("Sign out").click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page.getByText("Continue with Google")).toBeVisible();
     await expect
       .poll(async () =>
@@ -219,4 +219,38 @@ test("deleting before the first upload is acknowledged survives reconnect", asyn
     headers: { Authorization: "Bearer retry" },
   });
   expect((await result.json()).library.guides).toHaveLength(1);
+});
+
+test("offline outlines and their copies stay on this device during successful sync", async ({
+  page,
+}) => {
+  await login(page, "private");
+  const uploads: string[] = [];
+  page.on("request", (r) => {
+    if (r.postData()) uploads.push(r.postData()!);
+  });
+  await page.getByRole("button", { name: "Create study guide" }).click();
+  await page.getByLabel("Paste notes").fill("A private canopy survey.");
+  await page.getByText("Save offline outline").click();
+  await page.getByText("Back to library").click();
+  await page.getByText("Duplicate", { exact: true }).click();
+  await expect(
+    page.getByText("Study guide (copy)", { exact: true }),
+  ).toBeVisible();
+  const synced = page.waitForResponse(
+    (r) =>
+      r.url().includes("/api/library?") &&
+      r.request().method() === "PUT" &&
+      r.request().postData()?.includes("dark") === true &&
+      r.ok(),
+  );
+  await page.getByLabel("Theme").selectOption("dark");
+  await synced;
+  expect(uploads.join("")).not.toContain("private canopy");
+  await page.reload();
+  await page.getByText("Open library").click();
+  await page.getByText("Study guide (copy)", { exact: true }).click();
+  await expect(
+    page.getByText("A private canopy survey.", { exact: true }).first(),
+  ).toBeVisible();
 });

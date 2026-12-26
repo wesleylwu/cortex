@@ -21,7 +21,8 @@ async def lifespan(app):
     folder = Path(os.getenv("CORTEX_JOB_DIR", str(Path.home() / ".cortex")))
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     app.state.jobs = Jobs(folder / "jobs.sqlite", int(os.getenv("CORTEX_DAILY_JOBS", "10")),
-                          int(os.getenv("CORTEX_DAILY_CALLS", "100")))
+                          int(os.getenv("CORTEX_DAILY_CALLS", "100")),
+                          int(os.getenv("CORTEX_MONTHLY_JOBS", "100")))
     stop = Event()
 
     def worker():

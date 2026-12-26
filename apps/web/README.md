@@ -26,7 +26,19 @@ key for library access and account deletion. Browsers cannot call the database
 function directly. Each account has a revisioned snapshot and a separate
 IndexedDB cache. Deleting the Auth user cascades to the snapshot.
 
-Choose **Open library**. Saved guides, evidence excerpts, progress, course
+Choose **Open library**. New offline outlines, their copies, evidence and
+reading progress stay in this browser until deletion or sign-out. Look for
+**This device only**. Course names and organization still sync. Older builds
+did not mark offline outlines. The upgrade recognizes unsynced outlines by
+their section title claims. It cannot retract previously uploaded copies.
+Review existing synced guides and permanently delete unwanted copies from
+Trash after saving any material you need separately.
+
+Press Command or Control K to search and enter a destination such as Home.
+Command or Control / lists commands. Press [ to toggle the course sidebar
+and N to create a guide outside text fields.
+
+Other saved guides, evidence excerpts, progress, course
 organization, library theme and explicitly saved templates sync automatically.
 **Save template** stores the guide settings without instructions. Original
 files and private drafts stay in this browser. Use a private browser profile
@@ -115,7 +127,12 @@ Cancellation discards late responses but cannot recall a provider request.
 
 CORTEX_DAILY_JOBS defaults to 10 accepted jobs per account. CORTEX_DAILY_CALLS
 defaults to 100 provider attempts across the website and extension combined.
-Both reset at midnight UTC. Set the call cap to zero to disable provider use.
+Both reset at midnight UTC. CORTEX_MONTHLY_JOBS defaults to 100 accepted
+jobs per account per UTC calendar month. A repeated accepted job ID within
+the retry window uses one slot. The monthly count survives job cleanup
+and resets on the first day of the next month. At upgrade the initial count
+includes only jobs still retained. Use a fresh pilot store or reduce the
+first month's cap to account for expired jobs. Set the call cap to zero to disable provider use.
 One retry is allowed for provider gateway errors. If the worker crashes mid-call, the job
 fails to avoid resending a request with an unknown outcome. Each attempt consumes global capacity,
 while each job consumes one account slot. Use a free-tier project with billing

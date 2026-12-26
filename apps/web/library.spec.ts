@@ -223,6 +223,14 @@ test("resume moved work after restart and find archived courses", async ({
       .first(),
   ).toContainText("Forest ecology");
   await expect(card).toContainText("42%");
+  await expect(card).toContainText("2 cited sources");
+  await expect(card).toContainText("Last opened");
+  await click("In progress");
+  await expect(card).toBeVisible();
+  await click("Favorites");
+  await expect(card).toHaveCount(0);
+  await click("Recent");
+  await expect(card).toBeVisible();
   await click("Trees · Spring");
   await expect(
     page.getByRole("region", { name: "Study guides" }).getByRole("article"),
@@ -314,4 +322,34 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await page.keyboard.press("Escape");
   await expect(cite).toBeFocused();
   expect(await cite.boundingBox()).toEqual(before);
+});
+
+test("signed-in shortcuts navigate without interrupting typing", async ({
+  page,
+}) => {
+  await enter(page);
+  await page.getByText("Home", { exact: true }).click();
+  await page.keyboard.press("[");
+  await expect(
+    page.getByRole("button", { name: "Open sidebar" }),
+  ).toBeFocused();
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("n[");
+  await expect(search).toHaveValue("n[");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+/");
+  await expect(
+    page.getByRole("dialog", { name: "Keyboard shortcuts" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Meta+k");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("Trash");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Trash is empty")).toBeVisible();
+  await page.keyboard.press("n");
+  await expect(page.getByLabel("Paste notes")).toBeVisible();
 });

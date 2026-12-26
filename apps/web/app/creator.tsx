@@ -543,10 +543,10 @@ function Editor({
         </div>
       ) : (
         <p>
-          Free and local. Keep private coursework here. The outline extracts
-          sentences in source order using depth, instruction keywords and
-          practice questions. Other formatting and coverage options apply to
-          Gemini.
+          This outline stays on this device until you delete it or sign out. The
+          outline extracts sentences in source order using depth, instruction
+          keywords and practice questions. Other formatting and coverage options
+          apply to Gemini.
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -595,6 +595,7 @@ async function storeGuide(
       .join("\n"),
   );
   const assigned = await saveGuide(owner, {
+    localOnly: !ai,
     id,
     title: title.trim(),
     courseId: course?.id || undefined,
@@ -640,7 +641,15 @@ async function storeGuide(
   }
 }
 
-type Usage = { used: number; limit: number; blocked: boolean; reset: number };
+type Usage = {
+  monthly_used: number;
+  monthly_limit: number;
+  monthly_reset: number;
+  used: number;
+  limit: number;
+  blocked: boolean;
+  reset: number;
+};
 export function useGeneration(
   owner: string,
   token: string,
@@ -808,20 +817,33 @@ export function useGeneration(
       clearTimeout(timer);
     };
   }, [pending, cancel, token]);
+  const limitMessage = usage?.blocked
+    ? "Service limit reached"
+    : usage && usage.monthly_used >= usage.monthly_limit
+      ? "Monthly limit reached"
+      : usage && usage.used >= usage.limit
+        ? "Daily limit reached"
+        : "";
   return {
     pending: !!pending,
     submit,
     message,
     error,
     cancel: () => setCancel(true),
-    blocked: usage && (usage.blocked || usage.used >= usage.limit),
+    blocked: !!limitMessage,
     allowance: usage
-      ? (usage.blocked ? "Service limit reached · " : "") +
+      ? (limitMessage ? limitMessage + " · " : "") +
         usage.used +
         " of " +
         usage.limit +
         " daily jobs used · resets " +
-        new Date(usage.reset * 1000).toLocaleString()
+        new Date(usage.reset * 1000).toLocaleString() +
+        " · " +
+        usage.monthly_used +
+        " of " +
+        usage.monthly_limit +
+        " monthly jobs used · resets " +
+        new Date(usage.monthly_reset * 1000).toLocaleString()
       : "Checking daily limits…",
   };
 }
