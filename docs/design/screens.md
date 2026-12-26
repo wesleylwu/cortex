@@ -1,5 +1,7 @@
 # Five prototype screens
 
+These screens document the original extension prototype. For the planned website use the [Home mockup](dashboard/Home.png), [design system](design-system.md) and [website flows](../product/user-flows.md).
+
 Use the same fictional course, resource titles and citations throughout the clickable prototype. A student should be able to follow a particular slide from selection through to the evidence panel.
 
 ## 1. Canvas Modules

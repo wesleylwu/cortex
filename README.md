@@ -1,10 +1,10 @@
 # Cortex
 
-Cortex is a Chrome extension for building cited study guides directly from Canvas Modules. Select lectures, readings and linked slides together, add study instructions and open the result in a full browser tab.
+Cortex helps students create cited study guides from Canvas materials and PDFs. The Chrome extension works today. The planned website will host the library and reader, with the extension handling Canvas selection and extraction.
 
 **Status** — The extension includes UCR Canvas Modules selection, a Chrome side panel and a full-tab sample dashboard and reader. The panel has been tested on fictional courses. Local text extraction is available. Offline outlines and opt-in Gemini generation for the fictional practice course and public or synthetic PDFs are available. Live UCR extraction validation and durable storage are pending. [Track implementation](https://github.com/wesleylwu/cortex/issues).
 
-**Step 7** — [Generate a cited guide from local PDFs](https://github.com/wesleylwu/cortex/issues/15). See the [implementation roadmap](docs/roadmap/milestones.md) for completed checks and deferred Canvas testing.
+**Current focus** — [Step 8 website and Canvas companion](https://github.com/wesleylwu/cortex/issues/17). Start with the [approved Home mockup](docs/design/dashboard/Home.png) and [delivery roadmap](docs/roadmap/milestones.md). The website is still in design. Generated guides currently last only for the Chrome session.
 
 ## Run the extension
 

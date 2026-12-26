@@ -20,4 +20,4 @@ Recover deleted guides for 30 days unless permanently deleted earlier. Propagate
 
 ## Hosted generation
 
-Require Supabase sign-in by Google or email magic link. Apply per-account rate limits, configurable monthly allowances and a global spending ceiling. Developer exemptions never bypass the global ceiling. Keep past guides available when generation is blocked. Defer billing until actual costs are measured.
+Require Supabase sign-in by Google or email magic link. Apply per-account rate limits, configurable monthly allowances and a global spending ceiling. Developer exemptions never bypass the global ceiling. Keep past guides available when generation is blocked. Use these safeguards solely to control operating costs and prevent abuse. Keep development free wherever possible, with simulated responses for automated tests and no automatic paid upgrades.

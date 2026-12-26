@@ -1,6 +1,14 @@
 # Product requirements
 
-These requirements cover the full initial release. [Milestones](../roadmap/milestones.md) define delivery order.
+These requirements describe the longer-term product. [Step 8](https://github.com/wesleylwu/cortex/issues/17) and its [delivery roadmap](../roadmap/milestones.md) define the current scope.
+
+## Website and Canvas companion
+
+Students can use the website for PDFs and pasted text without installing the extension. Canvas users can generate from the side panel or choose **Continue on Cortex** for a prefilled website draft. Verify the destination and account before local transfer. Require informed approval before sending materials for hosted processing.
+
+Offer a private, free library with grid and list views, course and term filters, favorites, pins and 30-day trash recovery. Keep generated guides available offline. Provide a responsive reader with collapsible contents and evidence. Retire the extension dashboard only after the website can create, save and reopen guides.
+
+Defer expanded link traversal, additional formats and visual interpretation in R3–R4, editing and regeneration in R11–R12, and exports in R13. Keep reading and study progress in scope.
 
 ## Collect materials
 
