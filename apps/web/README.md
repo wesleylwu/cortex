@@ -36,8 +36,9 @@ For offline restarts use a production build on HTTPS or localhost. Visit
 /account online first, stay signed in and reopen the same URL with a valid
 session. The reader caches the public app shell separately from account data.
 Reconnect to sync changes. Concurrent guide edits appear in **Guide version**
-under **Conflict**. Sign-out clears the library cache. Wait for sync before
-signing out to avoid discarding unsent changes.
+under **Conflict**. Sign-out clears the library cache,
+private drafts and pending job recovery data. Finish pending jobs and wait
+for sync before signing out.
 
 Trash is recoverable for 30 days. The browser and server remove expired
 guides on access. The server retains deleted IDs so stale devices cannot

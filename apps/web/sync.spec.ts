@@ -144,8 +144,14 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await expect(other.getByLabel("Depth")).toHaveValue("Detailed");
     await expect(other.getByLabel("Instructions")).toHaveValue("");
     await expect(other.getByLabel("Paste notes")).toHaveValue("");
+    page.once("dialog", (dialog) => dialog.accept());
     await page.getByText("Sign out").click();
     await expect(page.getByText("Continue with Google")).toBeVisible();
+    await expect
+      .poll(async () =>
+        JSON.stringify(await page.context().storageState({ indexedDB: true })),
+      )
+      .not.toMatch(/private instructions|my private draft|fictional-oak-2026/);
     await login(page, "ben");
     await expect(page.getByText("No saved guides yet")).toBeVisible();
   } finally {
@@ -183,4 +189,34 @@ test("expired trash cannot return in a later upload", async ({ request }) => {
     expect(response.status()).toBe(200);
     expect((await response.json()).library.guides).toEqual([]);
   }
+});
+
+test("deleting before the first upload is acknowledged survives reconnect", async ({
+  page,
+}) => {
+  await login(page, "retry");
+  let lost = false;
+  await page.route("**/api/library?*", async (route) => {
+    if (lost) return route.abort();
+    if (route.request().method() !== "PUT") return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    lost = true;
+    return route.abort();
+  });
+  await seed(page, pilots.retry);
+  await expect.poll(() => lost).toBe(true);
+  await page.getByText("Move to trash").first().click();
+  await page.getByText("Trash", { exact: true }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByText("Delete permanently").click();
+  await expect(page.getByText("Trash is empty")).toBeVisible();
+  await page.unroute("**/api/library?*");
+  await page.reload();
+  await page.getByText("Open library").click();
+  await expect(page.getByText("Library synced")).toBeVisible();
+  const result = await page.request.get("/api/library?owner=" + pilots.retry, {
+    headers: { Authorization: "Bearer retry" },
+  });
+  expect((await result.json()).library.guides).toHaveLength(1);
 });

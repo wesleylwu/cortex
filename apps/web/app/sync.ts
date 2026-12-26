@@ -6,8 +6,8 @@ export function synchronize(
   token: string,
   status: (message: string) => void,
 ) {
-  const { db, sync, guides, courses, preferences, settings } =
-    openLibrary(owner);
+  const store = openLibrary(owner);
+  const { db, sync, guides, courses, preferences, settings, removed } = store;
   const controller = new AbortController();
   const signal = controller.signal;
   let pending: Promise<void> | undefined;
@@ -37,14 +37,14 @@ export function synchronize(
       guides: await guides.toArray(),
       courses: await courses.toArray(),
       settings: await settings.toArray(),
-      deleted: base.library.deleted,
+      deleted: await removed.toCollection().primaryKeys(),
     };
     return { base, local };
   }
   async function exchange() {
     if (signal.aborted) return;
     try {
-      await purgeExpired(guides);
+      await purgeExpired(store);
       const { base, local } = await db.transaction("r", db.tables, read);
       const remote = await request(base);
       if (remote.revision < base.revision) return;
@@ -66,6 +66,14 @@ export function synchronize(
           await table.clear();
           await db.table(key).bulkPut(next[key]);
         }
+        const added = next.deleted.filter(
+          (id) => !now.local.deleted.includes(id),
+        );
+        if (added.length)
+          await removed.bulkPut(
+            added.map(() => true),
+            added,
+          );
         if (saved.revision !== base.revision) await sync.put(saved, "base");
       });
       status("Library synced");

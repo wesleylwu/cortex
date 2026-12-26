@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { pilot } from "../pilot";
-import { empty, type Snapshot } from "../../snapshot";
+import { expiryCutoff, empty, type Snapshot } from "../../snapshot";
 
 async function library(request: Request) {
   const identity = await pilot(request);
@@ -40,7 +40,7 @@ async function library(request: Request) {
   const deleted = new Set([...old.deleted, ...next.deleted]);
   const ids = new Set(next.guides.map((g) => g.id));
   const expired = (g: Snapshot["guides"][number]) =>
-    g.trashed != null && g.trashed <= Date.now() - 30 * 86400000;
+    g.trashed != null && g.trashed <= expiryCutoff();
   for (const g of old.guides)
     if (!ids.has(g.id) || expired(g)) deleted.add(g.id);
   for (const g of next.guides) if (expired(g)) deleted.add(g.id);

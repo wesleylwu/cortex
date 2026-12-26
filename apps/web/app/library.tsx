@@ -1,4 +1,4 @@
-import type { Preset, Preference } from "./snapshot";
+import { retentionDays, type Preset, type Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { liveQuery } from "dexie";
 import {
   applyGuideAction,
-  retentionDays,
   purgeExpired,
   type Action,
   openLibrary,
@@ -66,10 +65,11 @@ export function Library({
   const [error, setError] = useState("");
   const [selected, select] = useState(incoming?.id ?? "");
   useEffect(() => {
-    const { db, guides, courses, preferences, settings } = openLibrary(owner);
+    const library = openLibrary(owner);
+    const { db, guides, courses, preferences, settings } = library;
     let active = true;
     const purge = () =>
-      purgeExpired(guides).catch(
+      purgeExpired(library).catch(
         () => active && setError("Could not empty expired trash."),
       );
     purge();

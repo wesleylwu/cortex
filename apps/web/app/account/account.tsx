@@ -1,10 +1,15 @@
 "use client";
 import { cacheReader, sessionKey } from "./offline";
-import Dexie from "dexie";
+import { clearLibrary } from "../library-store";
 import { synchronize } from "../sync";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
-import { prepareCanvas, quickOutline, type CanvasDraft } from "../creator";
+import {
+  privateDraftKeys,
+  prepareCanvas,
+  quickOutline,
+  type CanvasDraft,
+} from "../creator";
 import { Library } from "../library";
 import { Button } from "../button";
 
@@ -46,8 +51,12 @@ export default function AccountPage() {
       if (event === "SIGNED_OUT") {
         const cached = localStorage.getItem("verified-account");
         localStorage.removeItem("verified-account");
-        if (cached)
-          void Dexie.delete("cortex-" + JSON.parse(cached).account.id);
+        if (cached) {
+          const owner = JSON.parse(cached).account.id;
+          for (const key of privateDraftKeys(owner))
+            localStorage.removeItem(key);
+          void clearLibrary(owner);
+        }
         setLibrary(false);
       }
       setToken(session?.access_token ?? null);
@@ -178,9 +187,9 @@ function Workspace({
   async function leave() {
     const synced = await connection.current?.flush().catch(() => false);
     if (
-      synced === false &&
+      (synced === false || (account && privateDraftKeys(account.id).length)) &&
       !confirm(
-        "Some changes have not synced. Sign out and discard those changes on this device?",
+        "Sign out and discard local drafts, pending job recovery data and any unsynced changes on this device?",
       )
     )
       return;

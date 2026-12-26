@@ -96,6 +96,7 @@ createServer(async (req, res) => {
       if (user.id !== id) continue;
       if (req.method === "GET") return send(user);
       if (req.method === "DELETE") {
+        libraries.delete(id);
         users.delete(token);
         return send({});
       }

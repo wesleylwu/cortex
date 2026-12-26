@@ -34,6 +34,12 @@ type Draft = {
   settings: Settings;
   title: string;
 };
+export function privateDraftKeys(owner: string) {
+  const prefix = JSON.stringify(["creation", owner]).slice(0, -1) + ",";
+  return Object.keys(localStorage).filter(
+    (key) => key.startsWith(prefix) || key === "generation:" + owner,
+  );
+}
 function load(key: string): Draft {
   const raw = localStorage.getItem(key);
   return raw

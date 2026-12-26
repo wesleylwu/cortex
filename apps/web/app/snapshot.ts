@@ -1,5 +1,7 @@
 import type { Course, SavedGuide } from "./library-store";
 import type { Settings } from "../../extension/canvas/panel";
+export const retentionDays = 30;
+export const expiryCutoff = () => Date.now() - retentionDays * 86400000;
 export type Preset = { id: string; value: Omit<Settings, "instructions"> };
 export type Preference = { id: "theme"; value: "light" | "dark" | "system" };
 export type Snapshot = {
@@ -101,7 +103,7 @@ export function reconcile(
   local: Snapshot,
   remote: Snapshot,
 ): Snapshot {
-  const deleted = new Set([...local.deleted, ...remote.deleted]);
+  const deleted = new Set([...remote.deleted, ...local.deleted]);
   const present = new Set(local.guides.map((g) => g.id));
   for (const g of base.guides) if (!present.has(g.id)) deleted.add(g.id);
   const guides = records(

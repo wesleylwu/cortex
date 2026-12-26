@@ -1,4 +1,5 @@
 import type { Preference, Preset, Snapshot } from "./snapshot";
+import { expiryCutoff } from "./snapshot";
 import Dexie from "dexie";
 
 type Citation = {
@@ -92,9 +93,13 @@ async function assignCourse(
   });
 }
 
+const databaseName = (owner: string) => "cortex-" + owner;
+export const clearLibrary = (owner: string) =>
+  Dexie.delete(databaseName(owner));
+
 export function openLibrary(owner: string) {
   if (!owner) throw Error("Missing account");
-  const db = new Dexie("cortex-" + owner);
+  const db = new Dexie(databaseName(owner));
   db.version(1).stores({ guides: "id,trashed" });
   db.version(2)
     .stores({ courses: "id,[term+name],&[canvas.origin+canvas.courseId+term]" })
@@ -106,7 +111,13 @@ export function openLibrary(owner: string) {
         });
       }
     });
-  db.version(3).stores({ sync: "", preferences: "id", settings: "id" });
+  db.version(3).stores({
+    removed: "",
+    sync: "",
+    preferences: "id",
+    settings: "id",
+  });
+  const removed = db.table<boolean, string>("removed");
   const preferences = db.table<Preference, string>("preferences");
   const sync = db.table<{ revision: number; library: Snapshot }, string>(
     "sync",
@@ -114,14 +125,15 @@ export function openLibrary(owner: string) {
   const settings = db.table<Preset, string>("settings");
   const courses = db.table<Course, string>("courses");
   const guides = db.table<SavedGuide, string>("guides");
-  return { db, guides, courses, sync, settings, preferences };
+  return { db, guides, courses, removed, sync, settings, preferences };
 }
 
 // Insert only. A repeated ID must never overwrite the original guide.
 export async function saveGuide(owner: string, guide: SavedGuide) {
-  const { db, guides, courses } = openLibrary(owner);
+  const { db, guides, courses, removed } = openLibrary(owner);
   try {
-    return await db.transaction("rw", guides, courses, async () => {
+    return await db.transaction("rw", guides, courses, removed, async () => {
+      if (await removed.get(guide.id)) throw Error("Guide permanently deleted");
       const existing = await guides.get(guide.id);
       if (existing) return existing.courseId;
       const courseId = await assignCourse(courses, guide);
@@ -133,10 +145,24 @@ export async function saveGuide(owner: string, guide: SavedGuide) {
   }
 }
 
-export const retentionDays = 30;
-const expiryCutoff = () => Date.now() - retentionDays * 86400000;
-export function purgeExpired(guides: ReturnType<typeof openLibrary>["guides"]) {
-  return guides.where("trashed").belowOrEqual(expiryCutoff()).delete();
+// A PUT may have committed without its response reaching this device.
+export function purgeExpired({
+  db,
+  guides,
+  removed,
+}: ReturnType<typeof openLibrary>) {
+  return db.transaction("rw", guides, removed, async () => {
+    const ids = await guides
+      .where("trashed")
+      .belowOrEqual(expiryCutoff())
+      .primaryKeys();
+    if (!ids.length) return;
+    await removed.bulkPut(
+      ids.map(() => true),
+      ids,
+    );
+    await guides.bulkDelete(ids);
+  });
 }
 
 export type Action =
@@ -154,15 +180,19 @@ export async function applyGuideAction(
   id: string,
   action: Exclude<Action, "Rename"> | { courseId: string } | { title: string },
 ) {
-  const { db, guides, courses } = openLibrary(owner);
+  const { db, guides, courses, removed } = openLibrary(owner);
   try {
-    await db.transaction("rw", guides, courses, async () => {
+    await db.transaction("rw", guides, courses, removed, async () => {
       const guide = await guides.get(id);
       if (!guide) return;
       if (guide.trashed !== undefined) {
-        if (guide.trashed <= expiryCutoff() || action === "Delete permanently")
+        if (
+          guide.trashed <= expiryCutoff() ||
+          action === "Delete permanently"
+        ) {
+          await removed.put(true, id);
           await guides.delete(id);
-        else if (action === "Restore")
+        } else if (action === "Restore")
           await guides.update(id, { trashed: undefined });
         return;
       }
