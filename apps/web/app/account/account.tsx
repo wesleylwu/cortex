@@ -1,7 +1,15 @@
 "use client";
+import { cacheReader, sessionKey } from "./offline";
+import { clearLibrary } from "../library-store";
+import { synchronize } from "../sync";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
-import { prepareCanvas, quickOutline, type CanvasDraft } from "../creator";
+import { useEffect, useRef, useState } from "react";
+import {
+  privateDraftKeys,
+  prepareCanvas,
+  quickOutline,
+  type CanvasDraft,
+} from "../creator";
 import { Library } from "../library";
 import { Button } from "../button";
 
@@ -39,9 +47,20 @@ export default function AccountPage() {
       else setMessage(expired);
     }
     setAuth(client);
-    const { data } = client.auth.onAuthStateChange((_, session) =>
-      setToken(session?.access_token ?? null),
-    );
+    const { data } = client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        const cached = localStorage.getItem("verified-account");
+        localStorage.removeItem("verified-account");
+        if (cached) {
+          const owner = JSON.parse(cached).account.id;
+          for (const key of privateDraftKeys(owner))
+            localStorage.removeItem(key);
+          void clearLibrary(owner);
+        }
+        setLibrary(false);
+      }
+      setToken(session?.access_token ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   const [library, setLibrary] = useState(false);
@@ -151,7 +170,31 @@ function Workspace({
     }
   }
   const [account, setAccount] = useState<Account>();
+  const [syncStatus, setSyncStatus] = useState("");
+  const connection = useRef<ReturnType<typeof synchronize> | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    if (!account) return;
+    const active = synchronize(account.id, token, setSyncStatus);
+    connection.current = active;
+    return () => {
+      connection.current = undefined;
+      active.stop();
+    };
+  }, [account, token]);
   const [error, setError] = useState("");
+  async function leave() {
+    const synced = await connection.current?.flush().catch(() => false);
+    if (
+      (synced === false || (account && privateDraftKeys(account.id).length)) &&
+      !confirm(
+        "Sign out and discard local drafts, pending job recovery data and any unsynced changes on this device?",
+      )
+    )
+      return;
+    await signOut();
+  }
   async function signOut() {
     const { error } = await auth.auth.signOut({ scope: "local" });
     if (error) setError("Sign-out failed. Reconnect and try again.");
@@ -174,12 +217,39 @@ function Workspace({
         return;
       }
       if (!response.ok) throw Error();
-      setAccount(await response.json());
+      const account = await response.json();
+      const key = await sessionKey(token);
+      if (controller.signal.aborted) return;
+      setAccount(account);
+      localStorage.setItem(
+        "verified-account",
+        JSON.stringify({ key, account }),
+      );
+      cacheReader().catch(() => {
+        if (!controller.signal.aborted)
+          setError("Offline restart unavailable. Check browser storage.");
+      });
     }
-    load().catch(() => {
+    load().catch(async () => {
+      const cached = JSON.parse(
+        localStorage.getItem("verified-account") ?? "null",
+      );
+      if (
+        !navigator.onLine &&
+        cached?.key === (await sessionKey(token)) &&
+        !controller.signal.aborted
+      ) {
+        setAccount(cached.account);
+        return;
+      }
       if (!controller.signal.aborted)
         setError("Could not load your account. Reload to retry.");
     });
+    window.addEventListener(
+      "online",
+      () => load().catch(() => setError("Could not verify your account.")),
+      { signal: controller.signal },
+    );
     return () => controller.abort();
   }, [token]);
   const [incoming, receive] = useState<{ draft?: CanvasDraft; id: string }>();
@@ -230,6 +300,7 @@ function Workspace({
       {account && (
         <>
           <p className="break-all">{account.email}</p>
+          <small>{syncStatus}</small>
           <Button
             onClick={() => {
               receive(undefined);
@@ -274,15 +345,15 @@ function Workspace({
           )}
         </>
       )}
-      <Button variant="ghost" onClick={signOut}>
+      <Button variant="ghost" onClick={leave}>
         Sign out
       </Button>
       {account &&
         (confirming ? (
           <section className="grid gap-3">
             <p>
-              Delete {account.email} and its setup permanently? This cannot be
-              undone.
+              Delete {account.email} and its saved library permanently? This
+              cannot be undone.
             </p>
             <Button onClick={remove}>Delete permanently</Button>
             <Button variant="ghost" onClick={() => setConfirming(false)}>

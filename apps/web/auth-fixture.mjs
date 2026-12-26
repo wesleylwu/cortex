@@ -11,6 +11,7 @@ const users = new Map(
   ]),
 );
 const inbox = new Map();
+const libraries = new Map();
 const codes = new Map();
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
@@ -34,6 +35,24 @@ createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const body = JSON.parse(raw || "{}");
+  if (
+    url.pathname === "/rest/v1/rpc/study_library" &&
+    req.headers.apikey === "secret-test-key"
+  ) {
+    const { student, expected, replacement } = body;
+    // Local-only tests share Ada and run concurrently with separate libraries.
+    if (student === pilots.ada)
+      return send({ message: "Storage unavailable" }, 503);
+    const row = libraries.get(student) ?? { revision: 0, library: null };
+    if (replacement) {
+      if (row.revision !== expected) return send(null);
+      libraries.set(student, {
+        revision: row.revision + 1,
+        library: replacement,
+      });
+    }
+    return send(libraries.get(student) ?? row);
+  }
   if (
     url.pathname === "/auth/v1/otp" &&
     body.create_user === false &&
@@ -77,6 +96,7 @@ createServer(async (req, res) => {
       if (user.id !== id) continue;
       if (req.method === "GET") return send(user);
       if (req.method === "DELETE") {
+        libraries.delete(id);
         users.delete(token);
         return send({});
       }

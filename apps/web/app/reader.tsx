@@ -63,7 +63,11 @@ export function Reader({
         >
           {guide.versions.map((_, i) => (
             <option key={i} value={i}>
-              {i ? "Version " + (i + 1) : "Original guide"}
+              {guide.versions[i].conflictTitle
+                ? "Conflict · " + guide.versions[i].conflictTitle
+                : i
+                  ? "Version " + (i + 1)
+                  : "Original guide"}
             </option>
           ))}
         </select>
