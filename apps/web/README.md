@@ -120,3 +120,5 @@ One retry is allowed for provider gateway errors. If the worker crashes mid-call
 fails to avoid resending a request with an unknown outcome. Each attempt consumes global capacity,
 while each job consumes one account slot. Use a free-tier project with billing
 disabled. The call cap limits volume and does not guarantee a dollar amount.
+
+See the [private pilot runbook](../../docs/private-pilot.md) for protected previews, simulated generation and release checks.
