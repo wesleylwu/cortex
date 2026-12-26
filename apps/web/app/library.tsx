@@ -7,7 +7,6 @@ import {
   LibraryBig,
   LogOut,
   Pin,
-  PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Search,
@@ -24,7 +23,7 @@ import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
-import { commands } from "./navigation";
+import { commands, SidebarBrand, useSidebar } from "./navigation";
 import { useEffect, useState, useRef } from "react";
 import { liveQuery } from "dexie";
 import {
@@ -137,7 +136,7 @@ export function Library({
   }, [owner]);
   const [tab, setTab] = useState("All guides");
   const home = tab === "Home";
-  const [feed, setFeed] = useState("Recent");
+  const activityView = home || tab === "Recent" || tab === "In progress";
   const trash = tab === "Trash";
   async function handleGuideAction(
     g: SavedGuide,
@@ -177,9 +176,7 @@ export function Library({
     .filter((g) => {
       if (
         (!trash && !!g.archived !== (tab === "Archived")) ||
-        (home &&
-          feed === "In progress" &&
-          !(g.progress > 0 && g.progress < 100)) ||
+        (tab === "In progress" && !(g.progress > 0 && g.progress < 100)) ||
         trash !== (g.trashed !== undefined) ||
         (tab === "Favorites" && !g.favorite)
       )
@@ -196,7 +193,7 @@ export function Library({
       );
     })
     .sort((a, b) =>
-      home
+      activityView
         ? recent(b) - recent(a)
         : Number(!!b.pinned) - Number(!!a.pinned) ||
           (sort === "Title"
@@ -211,22 +208,12 @@ export function Library({
     select(id);
   });
   const guide = items?.find((g) => g.id === selected);
-  const [expanded, expand] = useState(true);
+  const { expanded = true, expand, closeOnPhone } = useSidebar();
   const sidebar = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const theme = useRef<HTMLSelectElement>(null);
   const coursePanel = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const phone = matchMedia("(max-width: 760px)");
-    const resize = () => expand(!phone.matches);
-    resize();
-    phone.addEventListener("change", resize);
-    return () => phone.removeEventListener("change", resize);
-  }, []);
-  function closeOnPhone() {
-    if (matchMedia("(max-width: 760px)").matches) expand(false);
-  }
   function toggleSidebar() {
     expand((current) => !current);
     requestAnimationFrame(() => sidebar.current?.focus());
@@ -236,7 +223,7 @@ export function Library({
     destination:
       (typeof commands)[number] | "All guides" | "Archived" | "In progress",
   ) {
-    filter(empty);
+    if (destination !== "Create study guide") filter(empty);
     closeOnPhone();
     switch (destination) {
       case "Keyboard shortcuts":
@@ -251,15 +238,6 @@ export function Library({
       case "Courses":
         expand(true);
         requestAnimationFrame(() => coursePanel.current?.focus());
-        break;
-      case "In progress":
-        setTab("Home");
-        setFeed(destination);
-        break;
-      case "Recent":
-      case "Home":
-        setTab("Home");
-        setFeed("Recent");
         break;
       default:
         setTab(destination === "Library" ? "All guides" : destination);
@@ -375,19 +353,10 @@ export function Library({
         tabIndex={-1}
         aria-label="Library sidebar"
       >
-        <div className="brand">
-          <img width="32" height="32" src="/icon.svg" alt="" />
-          cortex
-          <button
-            ref={expanded ? sidebar : undefined}
-            className="ml-auto"
-            aria-label="Close sidebar"
-            aria-expanded={expanded}
-            onClick={toggleSidebar}
-          >
-            <PanelLeftClose />
-          </button>
-        </div>
+        <SidebarBrand
+          toggleRef={expanded ? sidebar : undefined}
+          close={toggleSidebar}
+        />
         <Button
           disabled={!snapshot}
           onClick={() => navigate("Create study guide")}
@@ -396,7 +365,7 @@ export function Library({
           Create study guide
         </Button>
         {destinations.map(([destination, Icon]) => {
-          const active = home ? feed === destination : tab === destination;
+          const active = tab === destination;
           return (
             <button
               key={destination}
@@ -532,8 +501,14 @@ export function Library({
           {trash && (
             <p>Guides are permanently deleted after {retentionDays} days.</p>
           )}
-          {home ? (
-            <h2>{feed === "Recent" ? "Continue studying" : feed}</h2>
+          {activityView ? (
+            <h2>
+              {query
+                ? "Search results"
+                : home
+                  ? "Continue studying"
+                  : "Study guides"}
+            </h2>
           ) : (
             <>
               <div className="heading">
@@ -631,7 +606,7 @@ export function Library({
                   </h3>
                   <small>
                     {new Date(g.created).toLocaleDateString()}
-                    {home && (
+                    {activityView && (
                       <>
                         {" "}
                         ·{" "}
@@ -704,17 +679,19 @@ export function Library({
             <div className="empty">
               <EmptyFolder />
               <p>
-                {home
-                  ? items.length
-                    ? "Nothing here yet. Check All guides or Archived."
-                    : courses.length
-                      ? "Your first saved guide will appear here."
-                      : "Create a course to organize your first guide."
-                  : trash && !items.some((g) => g.trashed !== undefined)
-                    ? "Trash is empty"
-                    : items.length
-                      ? "No matching guides"
-                      : "No saved guides yet"}
+                {query
+                  ? "No matching guides"
+                  : activityView
+                    ? items.length
+                      ? "Nothing here yet. Check All guides or Archived."
+                      : courses.length
+                        ? "Your first saved guide will appear here."
+                        : "Create a course to organize your first guide."
+                    : trash && !items.some((g) => g.trashed !== undefined)
+                      ? "Trash is empty"
+                      : items.length
+                        ? "No matching guides"
+                        : "No saved guides yet"}
               </p>
             </div>
           )}

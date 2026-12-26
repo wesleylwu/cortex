@@ -1,6 +1,11 @@
 "use client";
 import { EmptyFolder, OfflineNotice } from "./status";
-import { Navigation, commands, type Destination } from "./navigation";
+import {
+  Navigation,
+  useSidebar,
+  commands,
+  type Destination,
+} from "./navigation";
 import { PanelLeftOpen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ListFilter, Search } from "lucide-react";
@@ -8,7 +13,6 @@ import { Dialog } from "radix-ui";
 import { courses, samples, type Guide } from "./samples";
 import { GuideItem } from "./guides";
 
-const phone = () => window.matchMedia("(max-width: 760px)");
 const tabs = ["Recent", "In progress", "Favorites"];
 export default function Home() {
   const [guides, setGuides] = useState(samples);
@@ -19,14 +23,12 @@ export default function Home() {
   const [destination, setDestination] = useState<Destination>("Home");
   const [section, setSection] = useState<Destination>("Home");
   const [preview, setPreview] = useState<Guide>();
-  const [collapsed, setCollapsed] = useState<boolean>();
+  const { expanded, expand, closeOnPhone } = useSidebar();
+  const collapsed = expanded === false;
   const toggleRef = useRef<HTMLButtonElement>(null);
   function toggleSidebar() {
-    setCollapsed((v) => !v);
+    expand((v) => !v);
     requestAnimationFrame(() => toggleRef.current?.focus());
-  }
-  function closeOnPhone() {
-    if (phone().matches) setCollapsed(true);
   }
   const [modal, setModal] = useState("");
   const [theme, setTheme] = useState("light");
@@ -79,13 +81,6 @@ export default function Home() {
       setSection("Library");
     } else setSection(name);
   }
-  useEffect(() => {
-    const media = phone();
-    const resize = () => setCollapsed(media.matches);
-    resize();
-    media.addEventListener("change", resize);
-    return () => media.removeEventListener("change", resize);
-  }, []);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (modal || preview || e.isComposing || e.altKey) return;
@@ -154,7 +149,7 @@ export default function Home() {
     </button>
   );
   return (
-    <div className="workspace" data-expanded={collapsed === false}>
+    <div className="workspace" data-expanded={expanded === true}>
       {!collapsed && (
         <Navigation
           active={section === "Library" && course ? course : destination}
