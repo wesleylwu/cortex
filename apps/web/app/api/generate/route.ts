@@ -8,9 +8,16 @@ async function proxy(request: Request) {
   const secret = process.env.CORTEX_WEB_SECRET;
   if (!secret) return new Response(null, { status: 503 });
   const port = process.env.CORTEX_API_PORT ?? "8000";
-  if (!/^\d+$/.test(port)) return new Response(null, { status: 503 });
+  const origin = process.env.CORTEX_API_ORIGIN;
+  if (origin !== undefined || process.env.VERCEL) {
+    if (!origin || !/^https:\/\/[a-z0-9.-]+$/.test(origin))
+      return new Response(null, { status: 503 });
+  } else if (!/^\d+$/.test(port)) {
+    return new Response(null, { status: 503 });
+  }
+  const api = origin ?? "http://127.0.0.1:" + port;
   try {
-    const result = await fetch("http://127.0.0.1:" + port + "/web/generate", {
+    const result = await fetch(api + "/web/generate", {
       method: request.method,
       redirect: "error",
       headers: {

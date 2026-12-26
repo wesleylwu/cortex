@@ -1,0 +1,23 @@
+{
+    persist_config off
+    admin off
+}
+
+{$CORTEX_API_HOST} {
+    @jobs {
+        path /web/generate
+        method GET POST PATCH
+        header Authorization "Bearer {$CORTEX_WEB_SECRET}"
+    }
+    handle @jobs {
+        request_body {
+            max_size 1MB
+        }
+        reverse_proxy 127.0.0.1:18743 {
+            header_up Host 127.0.0.1
+        }
+    }
+    handle {
+        respond 403
+    }
+}
