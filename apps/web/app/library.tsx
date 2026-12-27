@@ -6,7 +6,6 @@ import {
   Keyboard,
   LibraryBig,
   FolderOpen,
-  Ellipsis,
   ListFilter,
   PanelLeftOpen,
   Plus,
@@ -18,10 +17,16 @@ import {
 import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 import { Dialog } from "radix-ui";
-import { ContinueStudying, guideTabs, Progress } from "./guides";
+import {
+  ContinueStudying,
+  guideTabs,
+  GuideCard,
+  GuideActions,
+  inProgress,
+} from "./guides";
 import { useRoute, visit } from "./routes";
 import { Palette } from "./palette";
-import { IconAction, ActionMenu, ViewTabs } from "./controls";
+import { ActionMenu, ViewTabs } from "./controls";
 import { EmptyFolder, GuideSkeleton, Notice } from "./status";
 import { retentionDays, type Preset, type Preference } from "./snapshot";
 import { Reader } from "./reader";
@@ -116,7 +121,7 @@ export function Library({
   const activity = new Map<string, { last: number; count: number }>();
   for (const g of items ?? [])
     if (g.trashed === undefined && g.courseId)
-      activity.set(g.courseId!, {
+      activity.set(g.courseId, {
         last: Math.max(activity.get(g.courseId)?.last ?? 0, recent(g)),
         count: (activity.get(g.courseId)?.count ?? 0) + 1,
       });
@@ -228,9 +233,14 @@ export function Library({
   function changeFilter(key: "course" | "term", value: string) {
     if (key === "course" && !trash) {
       const next = byId.get(value);
-      if (!next && courseId) return navigate("Library");
-      if (next && (courseId || !!next.archived !== (tab === "Archived")))
-        return chooseCourse(next);
+      if (courseId || (next && !!next.archived !== (tab === "Archived"))) {
+        setFilters({
+          scope: next ? "courses/" + next.id : "library/",
+          values: { ...local, course: "" },
+        });
+        visit(next ? "/courses/" + encodeURIComponent(next.id) : "/library");
+        return;
+      }
     }
     filter({ ...local, [key]: value });
   }
@@ -247,14 +257,14 @@ export function Library({
     .filter((g) => {
       if (
         (!trash && !!g.archived !== (tab === "Archived")) ||
-        (tab === "In progress" && !(g.progress > 0 && g.progress < 100)) ||
+        (tab === "In progress" && !inProgress(g)) ||
         trash !== (g.trashed !== undefined) ||
         (tab === "Favorites" && !g.favorite)
       )
         return false;
       const date = new Date(g.created).toLocaleDateString("sv-SE");
       return (
-        (!filters.course || filters.course === g.courseId) &&
+        (home || !filters.course || filters.course === g.courseId) &&
         (!filters.term || filters.term === g.term) &&
         date >= filters.from &&
         (!filters.to || date <= filters.to) &&
@@ -526,14 +536,19 @@ export function Library({
     { label: "Sign out", select: signOut },
   ];
   const cards = !home && grid;
+  const firstGuide =
+    (home || (!view && section === "library")) && !items?.length && !query;
+  const hasFilters = Object.values(local).some(Boolean);
+  const homeCourse = home ? local.course : "";
+  const homeGuides = homeCourse
+    ? results.filter((g) => g.courseId === homeCourse)
+    : results;
   const visible = !home
     ? results
     : homeTab === "Recent"
-      ? results.slice(0, 5)
-      : results.filter((g) =>
-          homeTab === "Favorites"
-            ? g.favorite
-            : g.progress > 0 && g.progress < 100,
+      ? homeGuides.slice(0, 5)
+      : homeGuides.filter((g) =>
+          homeTab === "Favorites" ? g.favorite : inProgress(g),
         );
   function guideItem(g: (typeof results)[number], card: boolean) {
     const menu = (action: Action, label: string = action) => ({
@@ -541,75 +556,57 @@ export function Library({
       select: () => void handleGuideAction(g, action),
     });
     const actions = (
-      <div className="actions">
-        {!trash && (
-          <IconAction
-            label={"Favorite " + g.title}
-            aria-pressed={!!g.favorite}
-            onClick={() => handleGuideAction(g, "Favorite")}
-          >
-            <Star />
-          </IconAction>
-        )}
-        <ActionMenu
-          items={
-            trash
-              ? [menu("Restore"), menu("Delete permanently")]
-              : [
-                  menu("Pin", g.pinned ? "Unpin" : "Pin"),
-                  menu("Rename"),
-                  { label: "Move", select: () => move(g) },
-                  menu("Duplicate"),
-                  menu("Move to trash"),
-                ]
-          }
-        >
-          <button aria-label={"Guide actions for " + g.title}>
-            <Ellipsis />
-          </button>
-        </ActionMenu>
-      </div>
+      <GuideActions
+        title={g.title}
+        favorite={g.favorite}
+        toggle={trash ? undefined : () => handleGuideAction(g, "Favorite")}
+        items={
+          trash
+            ? [menu("Restore"), menu("Delete permanently")]
+            : [
+                menu("Pin", g.pinned ? "Unpin" : "Pin"),
+                menu("Rename"),
+                { label: "Move", select: () => move(g) },
+                menu("Duplicate"),
+                menu("Move to trash"),
+              ]
+        }
+      />
     );
+    const count = new Set(g.versions.at(-1)?.citations.map((c) => c.sourceId))
+      .size;
     return (
-      <article
-        className="saved-guide lavender min-w-0"
+      <GuideCard
         key={g.id}
-        style={{ "--bar": g.color ?? "#7953cd" } as React.CSSProperties}
-      >
-        <header>
-          <BookOpen />
-          {g.localOnly && "This device only · "}
-          {g.pinned && "Pinned · "}
-          {g.course} · {g.term}
-          {card && actions}
-        </header>
-        <div className="guide-body p-5">
-          <h3>
-            <button className="text-left" onClick={() => openGuide(g)}>
-              {g.title}
-            </button>
-          </h3>
-          <small>
-            {new Date(g.created).toLocaleDateString()}
-            {card && activityView && (
+        card={card}
+        title={g.title}
+        open={() => openGuide(g)}
+        progress={g.progress}
+        actions={actions}
+        color={g.color ?? "#7953cd"}
+        header={
+          <>
+            <BookOpen />
+            {g.localOnly && "This device only · "}
+            {g.pinned && "Pinned · "}
+            {g.course} · {g.term}
+          </>
+        }
+        details={
+          <>
+            {count} cited {count === 1 ? "source" : "sources"} ·{" "}
+            {g.opened
+              ? "Last opened " + new Date(g.opened).toLocaleDateString()
+              : "Unopened"}
+            {card && (
               <>
-                {" "}
-                ·{" "}
-                {
-                  new Set(g.versions.at(-1)?.citations.map((c) => c.sourceId))
-                    .size
-                }{" "}
-                cited sources ·{" "}
-                {g.opened
-                  ? "Last opened " + new Date(g.opened).toLocaleString()
-                  : "Unopened"}
+                <br />
+                Created {new Date(g.created).toLocaleDateString()}
               </>
             )}
-          </small>
-          <Progress progress={g.progress} />
-          {!card && actions}
-        </div>
-      </article>
+          </>
+        }
+      />
     );
   }
 
@@ -619,11 +616,7 @@ export function Library({
       className="workspace personal wrap-anywhere"
       data-expanded={expanded}
     >
-      <nav
-        hidden={!expanded}
-
-        aria-label="Library sidebar"
-      >
+      <nav hidden={!expanded} aria-label="Library sidebar">
         <SidebarBrand
           toggleRef={expanded ? sidebar : undefined}
           close={toggleSidebar}
@@ -828,7 +821,23 @@ export function Library({
                   value={homeTab}
                   change={setHomeTab}
                 >
-                  {null}
+                  <select
+                    className="ml-auto"
+                    aria-label="Filter by course"
+                    value={homeCourse}
+                    onChange={(e) =>
+                      filter({ ...local, course: e.target.value })
+                    }
+                  >
+                    <option value="">All courses</option>
+                    {ranked
+                      .filter((c) => !c.archived)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {courseLabel(c)}
+                        </option>
+                      ))}
+                  </select>
                 </ViewTabs>
               )}
               {!activityView && (
@@ -887,7 +896,7 @@ export function Library({
                         Clear filters
                       </button>
                     </div>
-                  </details>{" "}
+                  </details>
                   <ViewTabs
                     options={["List", "Grid"]}
                     value={grid ? "Grid" : "List"}
@@ -907,37 +916,49 @@ export function Library({
                 </>
               )}
               <div className={cards ? "cards" : "rows guide-list"}>
-                {visible.map((g) => guideItem(g, !home && grid))}{" "}
+                {visible.map((g) => guideItem(g, cards))}
               </div>
               {items && !visible.length && (
                 <div className="empty">
                   <EmptyFolder />
-                  {home && !results.length ? (
+                  {firstGuide ? (
                     <>
+                      {!home && <p>No saved guides yet</p>}
                       <h3>Let’s create your first study guide</h3>
                       <p>Start with PDFs, pasted notes or Canvas materials.</p>
                       <Button onClick={() => navigate("Create study guide")}>
-                        Create study guide
+                        {home ? "Create study guide" : "Create a guide"}
                       </Button>
                     </>
                   ) : (
                     <>
                       <p>
-                        {trash && !items.some((g) => g.trashed !== undefined)
-                          ? "Trash is empty"
-                          : !items.length
-                            ? "No saved guides yet"
-                            : home
-                              ? homeTab === "Favorites"
-                                ? "Star a guide to save it here."
-                                : "Start reading to see progress here."
-                              : "No matching guides"}
+                        {hasFilters
+                          ? "No matching guides"
+                          : trash && !items.some((g) => g.trashed !== undefined)
+                            ? "Trash is empty"
+                            : !items.length
+                              ? "No saved guides yet"
+                              : home && results.length
+                                ? homeTab === "Favorites"
+                                  ? "Star a guide to save it here."
+                                  : "Start reading to see progress here."
+                                : "No matching guides"}
                       </p>
-                      {Object.values(local).some(Boolean) ? (
+                      {hasFilters ? (
                         <button className="link" onClick={() => filter(empty)}>
                           Reset filters
                         </button>
-                      ) : (course && !course.archived) ||
+                      ) : home && results.length ? (
+                        <button
+                          className="link"
+                          onClick={() => setHomeTab("Recent")}
+                        >
+                          Show recent guides
+                        </button>
+                      ) : home ||
+                        tab === "Library" ||
+                        (course && !course.archived) ||
                         (!items.length && !trash) ? (
                         <button
                           className="link"

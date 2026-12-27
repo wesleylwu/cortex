@@ -14,7 +14,12 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ListFilter, Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { courses, samples, type Guide } from "./samples";
-import { ContinueStudying, guideTabs as tabs, GuideItem } from "./guides";
+import {
+  ContinueStudying,
+  inProgress,
+  guideTabs as tabs,
+  GuideItem,
+} from "./guides";
 
 export default function Home() {
   const [guides, setGuides] = useState(samples);
@@ -44,7 +49,7 @@ export default function Home() {
   const results = guides.filter(
     (g) =>
       (!course || g.course.code === course) &&
-      (tab !== "In progress" || (g.progress > 0 && g.progress < 100)) &&
+      (tab !== "In progress" || inProgress(g)) &&
       (tab !== "Favorites" || g.favorite) &&
       [g.title, g.course.code, g.course.name, g.excerpt].some((value) =>
         value.toLowerCase().includes(term),

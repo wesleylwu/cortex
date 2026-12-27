@@ -583,6 +583,27 @@ nav i {
   border: 1px solid var(--line);
   border-radius: 16px;
 }
+.course-card > button:focus-visible {
+  outline-offset: -4px;
+}
+article header button:enabled:hover {
+  color: #94232b;
+}
+article header button:focus-visible {
+  outline-color: #5944bd;
+}
+.filters summary:focus-visible {
+  border-radius: 12px;
+}
+.guide-list .guide-body small {
+  display: block;
+  padding-right: 84px;
+}
+@media (min-width: 1001px) {
+  .guide-list .guide-body small {
+    padding-right: 0;
+  }
+}
 .course-card > button {
   display: grid;
 }
@@ -644,7 +665,7 @@ nav i {
 @media (min-width: 1001px) {
   .guide-list article {
     display: grid;
-    grid-template-columns: 2fr 1.3fr 1fr 1fr auto;
+    grid-template-columns: 2fr 1.3fr 1.6fr 1fr auto;
     gap: 16px;
     align-items: center;
   }
