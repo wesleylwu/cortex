@@ -90,3 +90,35 @@ Offer Resume draft on return. Show “Saved locally” only after a successful s
 Let students use the workspace during generation. Show compact progress and meaningful stages when percentages are unavailable. Open the completed guide automatically only while the student is still on its waiting screen. Elsewhere, preserve their current screen and announce completion with the title, Open guide and Dismiss.
 
 Use skeletons for initial loading, inline progress during file processing and clear retry actions on failure. Never invent progress percentages.
+
+## Entry and course selection
+
+Visitors can preview the three creation steps with fictional materials. Use the same components, layouts and motion as the signed-in experience. Keep real uploads disabled and mark actions that require sign-in.
+
+Welcome new students with a skippable setup for preferred name, school and academic term. Offer Create study guide, Connect Canvas and Explore dashboard. Introduce features in context. Honor a pending Canvas handoff or bookmarked destination after authentication.
+
+When creating a guide from a course, preselect that course. Otherwise default to Independent study. Offer inline course creation without losing work. Preserve the fixed course and selection from a Canvas import.
+
+## Preferences and processing
+
+Save preferred guide format, depth, organization and included sections. Allow per-guide overrides and a reset to defaults. Keep processing consent out of saved preferences. Require fresh approval for each AI submission and repeat review after material changes.
+
+Show remaining usage in Settings and final review. At a limit, show the reset time and offer an offline outline. Keep the dashboard free of usage counters.
+
+## Focus and offline reading
+
+Focus mode hides navigation and gives the guide more space while retaining a comfortable line length and citation access. Escape dismisses the active overlay first, then exits focus mode. Restore the reading position on return and let the student choose when to reenter focus mode.
+
+After online setup, support offline Home, Library, Courses, previously saved guides and local outline creation. Show when sync is paused and explain why online generation is unavailable. Keep the service worker cache restricted to public shells and static assets. Exclude private API responses, authentication callbacks and personalized server responses.
+
+## Delivery and verification
+
+Apply shared components to the sample workspace alongside each relevant website phase. Preserve the Canvas handoff throughout. Refresh the extension separately after the website, adapting the same typography, colors, controls and interactions to its smaller surfaces.
+
+For each phase, record the following checks on the affected screens.
+
+- Review desktop and mobile layouts, or the relevant extension surfaces, in light and dark themes.
+- Verify keyboard operation, visible focus, contrast and reduced motion.
+- Check spacing, typography and control styling. Replace unfinished native controls and placeholder interfaces.
+- Exercise applicable loading, empty, error and success states.
+- Verify existing workflows, run automated tests and type checks, and report the results.
