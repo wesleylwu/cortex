@@ -11,6 +11,7 @@ import {
   type CanvasDraft,
 } from "../creator";
 import { Library } from "../library";
+import { ActionDialogs, useActionDialog } from "../action-dialog";
 import { Button } from "../button";
 
 type Profile = { school: string; term: string };
@@ -80,14 +81,15 @@ export default function AccountPage() {
           (token === undefined ? (
             <p>Checking your session…</p>
           ) : token ? (
-            <Workspace
-              library={library}
-              setLibrary={setLibrary}
-              key={token}
-              token={token}
-              auth={auth}
-              notify={setMessage}
-            />
+            <ActionDialogs key={token}>
+              <Workspace
+                library={library}
+                setLibrary={setLibrary}
+                token={token}
+                auth={auth}
+                notify={setMessage}
+              />
+            </ActionDialogs>
           ) : (
             <>
               <h1>Sign in to Cortex</h1>
@@ -134,7 +136,7 @@ export default function AccountPage() {
                     required
                   />
                 </label>
-                <Button variant="ghost">Send magic link</Button>
+                <Button variant="secondary">Send magic link</Button>
               </form>
             </>
           ))}
@@ -191,13 +193,17 @@ function Workspace({
     };
   }, [account, token]);
   const [error, setError] = useState("");
+  const ask = useActionDialog();
   async function leave() {
     const synced = await connection.current?.flush().catch(() => false);
     if (
       (synced === false || (account && privateDraftKeys(account.id).length)) &&
-      !confirm(
-        "Sign out and discard offline outlines, local drafts, pending job recovery data and any unsynced changes on this device?",
-      )
+      !(await ask({
+        title: "Sign out?",
+        warning:
+          "Signing out discards offline outlines, local drafts, pending job recovery data and any unsynced changes on this device.",
+        submit: "Discard and sign out",
+      }))
     )
       return;
     await signOut();
@@ -357,7 +363,7 @@ function Workspace({
           )}
         </>
       )}
-      <Button variant="ghost" onClick={leave}>
+      <Button variant="secondary" onClick={leave}>
         Sign out
       </Button>
       {account &&
@@ -367,13 +373,15 @@ function Workspace({
               Delete {account.email} and its saved library permanently? This
               cannot be undone.
             </p>
-            <Button onClick={remove}>Delete permanently</Button>
-            <Button variant="ghost" onClick={() => setConfirming(false)}>
+            <Button variant="danger" onClick={remove}>
+              Delete permanently
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
               Cancel
             </Button>
           </section>
         ) : (
-          <Button variant="ghost" onClick={() => setConfirming(true)}>
+          <Button variant="secondary" onClick={() => setConfirming(true)}>
             Delete account
           </Button>
         ))}
@@ -415,7 +423,7 @@ function Setup({ save }: { save: (profile: Profile) => void }) {
       <Button>Save and continue</Button>
       <Button
         type="button"
-        variant="ghost"
+        variant="secondary"
         onClick={() => save({ school: "", term: "" })}
       >
         Skip setup

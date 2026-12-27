@@ -41,3 +41,16 @@ export function EmptyFolder() {
     </svg>
   );
 }
+
+export function GuideSkeleton() {
+  return (
+    <div role="status" className="grid gap-4 p-4">
+      Loading guides…
+      <div aria-hidden className="grid gap-4">
+        <div className="skeleton w-2/3" />
+        <div className="skeleton" />
+        <div className="skeleton w-1/2" />
+      </div>
+    </div>
+  );
+}

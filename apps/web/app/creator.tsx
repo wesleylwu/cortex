@@ -25,6 +25,7 @@ import {
   type Course,
 } from "./library-store";
 import { courseLabel } from "./courses";
+import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 
 type Draft = {
@@ -145,12 +146,12 @@ export function Creator(props: Props) {
   const course = props.canvas?.course ?? courses.find((c) => c.id === selected);
   const storageKey = JSON.stringify(["creation", owner, course?.id]);
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-6">
       <h2>Create study guide</h2>
       {props.canvas ? (
         <p>{courseLabel(props.canvas.course)}</p>
       ) : (
-        <label>
+        <label className="grid gap-2">
           Course{" "}
           <select
             value={course?.id ?? ""}
@@ -184,6 +185,7 @@ function Editor({
   storageKey,
   course,
 }: Props & { storageKey: string; course?: Course }) {
+  const ask = useActionDialog();
   const [draft, set] = useState(() => canvas?.draft ?? load(storageKey));
   const [error, fail] = useState("");
   const [busy, run] = useState(false);
@@ -317,10 +319,7 @@ function Editor({
     }
   }
   return (
-    <fieldset
-      disabled={busy}
-      className="grid gap-4 min-w-0 [&_input[type=checkbox]]:w-auto [&_button:disabled]:opacity-50 [&_input[type=file]]:max-w-full"
-    >
+    <fieldset disabled={busy} className="grid gap-6 min-w-0">
       <label>
         Guide title{" "}
         <input
@@ -452,9 +451,14 @@ function Editor({
           ))}
         </select>
       </label>
-      <button
+      <Button
+        variant="secondary"
         onClick={async () => {
-          const id = prompt("Template name")?.trim();
+          const id = await ask({
+            title: "Save template",
+            field: "Template name",
+            submit: "Save",
+          });
           if (!id) return;
           const library = openLibrary(owner);
           const { template, depth, order, include, supplemental } = settings;
@@ -471,7 +475,7 @@ function Editor({
         }}
       >
         Save template
-      </button>
+      </Button>
       <GuideSettings
         value={settings}
         change={(settings) => edit({ settings })}
@@ -550,14 +554,15 @@ function Editor({
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      <Button disabled={blocked} onClick={save}>
+      {busy && <p role="status">Processing materials…</p>}
+      <Button aria-busy={busy} disabled={blocked} onClick={save}>
         {busy
           ? "Working…"
           : ai
             ? "Generate with Gemini"
             : "Save offline outline"}
       </Button>
-      <Button variant="ghost" onClick={() => close()}>
+      <Button variant="secondary" onClick={() => close()}>
         Back to library
       </Button>
     </fieldset>

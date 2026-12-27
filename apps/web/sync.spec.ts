@@ -73,8 +73,9 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await other.getByText("Back to library").click();
     await other.context().setOffline(true);
     await other.getByText("Favorite", { exact: true }).first().click();
-    page.once("dialog", (d) => d.accept("New title"));
     await page.getByText("Rename").first().click();
+    await page.getByRole("dialog").getByLabel("Guide title").fill("New title");
+    await page.getByRole("dialog").getByLabel("Guide title").press("Enter");
     await expect(page.getByText("New title")).toBeVisible();
     const remote = async () =>
       (
@@ -95,11 +96,19 @@ test("a second profile merges offline edits and cannot restore a permanently del
       );
     await expect(other.getByText("New title")).toBeVisible();
     await other.context().setOffline(true);
-    other.once("dialog", (d) => d.accept("Offline title"));
     await other.getByText("Rename").first().click();
+    await other
+      .getByRole("dialog")
+      .getByLabel("Guide title")
+      .fill("Offline title");
+    await other.getByRole("dialog").getByLabel("Guide title").press("Enter");
     await expect(other.getByText("Offline title")).toBeVisible();
-    page.once("dialog", (d) => d.accept("Online title"));
     await page.getByText("Rename").first().click();
+    await page
+      .getByRole("dialog")
+      .getByLabel("Guide title")
+      .fill("Online title");
+    await page.getByRole("dialog").getByLabel("Guide title").press("Enter");
     await expect
       .poll(remote)
       .toContainEqual(expect.objectContaining({ title: "Online title" }));
@@ -124,8 +133,11 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await page.getByText("All guides").click();
     await page.getByText("Move to trash").first().click();
     await page.getByText("Trash", { exact: true }).click();
-    page.once("dialog", (d) => d.accept());
     await page.getByText("Delete permanently").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete permanently" })
+      .click();
     await expect.poll(remote).toHaveLength(1);
     await other.context().setOffline(false);
     await expect(other.getByText("Online title")).toHaveCount(0);
@@ -137,15 +149,19 @@ test("a second profile merges offline edits and cannot restore a permanently del
       .fill("Do not synchronize my private draft");
     await page.getByLabel("Instructions").fill("private instructions");
     await page.getByLabel("Depth").selectOption("Detailed");
-    page.once("dialog", (d) => d.accept("Midterm"));
     await page.getByText("Save template").click({ timeout: 3000 });
+    await page.getByRole("dialog").getByLabel("Template name").fill("Midterm");
+    await page.getByRole("dialog").getByLabel("Template name").press("Enter");
     await other.getByText("Create study guide", { exact: true }).click();
     await other.getByLabel("Saved presets").selectOption({ label: "Midterm" });
     await expect(other.getByLabel("Depth")).toHaveValue("Detailed");
     await expect(other.getByLabel("Instructions")).toHaveValue("");
     await expect(other.getByLabel("Paste notes")).toHaveValue("");
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Discard and sign out" })
+      .click();
     await expect(page.getByText("Continue with Google")).toBeVisible();
     await expect
       .poll(async () =>
@@ -208,8 +224,11 @@ test("deleting before the first upload is acknowledged survives reconnect", asyn
   await expect.poll(() => lost).toBe(true);
   await page.getByText("Move to trash").first().click();
   await page.getByText("Trash", { exact: true }).click();
-  page.once("dialog", (d) => d.accept());
   await page.getByText("Delete permanently").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete permanently" })
+    .click();
   await expect(page.getByText("Trash is empty")).toBeVisible();
   await page.unroute("**/api/library?*");
   await page.reload();
