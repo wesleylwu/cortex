@@ -8,9 +8,11 @@ See the [run instructions](../../README.md) and [current roadmap](../roadmap/mil
 
 ## Website workspace (planned)
 
+Use the [workspace design guidelines](workspace-design.md) across the sample and signed-in experiences.
+
 After sign-in, students can skip onboarding or enter their school and academic term, install the extension or upload a PDF, and create a first guide. Home shows a personalized greeting, **Continue studying** cards with reading progress and recent guides. Keep search and **Create** easy to reach. The collapsible sidebar links to Home, Library, Courses, Favorites, individual courses and Settings.
 
-Group guides by academic term and course. Recognize courses from Canvas selections and allow manual creation, renaming, color changes and archiving. The library supports grid and list views, title, course and content search, and filters for term, course and date. Students can favorite, pin, rename, move, duplicate or delete guides.
+Group guides by academic term and course. Recognize courses from Canvas selections and allow manual creation, renaming and archiving. Assign coordinated pastel colors automatically to new courses and keep existing colors. Remove the manual color picker. The library supports grid and list views, title, course and content search, and filters for term, course and date. Students can favorite, pin, rename, move, duplicate or delete guides.
 
 **Create** accepts PDF uploads, pasted text and Canvas imports. Add supported links and PowerPoint files later. **Continue on Cortex** opens an editable creation page with the course, selection, extraction results and warnings, template, instructions and estimated usage. Keep private materials local until the student confirms an approved transfer.
 

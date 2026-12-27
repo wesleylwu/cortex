@@ -79,6 +79,9 @@ A class taken in one **academic term**. Taking the same class again in another t
 **Study workspace**:
 The place where a student creates, organizes and reads **study guides** across courses.
 
+**Sample workspace**:
+A **study workspace** where visitors explore fictional courses and **study guides** separately from their personal **library**.
+
 **Library**:
 The collection of a student's saved **study guides** across courses.
 
