@@ -3,9 +3,8 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
 async function enter(page: Page) {
-  await page.goto("/account");
+  await page.goto("/library");
   await page.getByText("Continue with Google").click();
-  await page.getByText("Open library").click({ timeout: 5000 });
   await expect(page.getByText("No saved guides yet")).toBeVisible();
 }
 
@@ -44,9 +43,7 @@ test("reopen evidence and original after restarting Chrome", async ({
     context = await launch();
     await context.setOffline(true);
     const page = await context.newPage();
-    await page.goto("/account");
-    await page.getByText("Open library").click();
-    await page.getByText("Forest ecology").click();
+    await page.goto("/guides/a");
     await expect(
       page.getByRole("heading", { name: "Canopy gaps" }),
     ).toBeInViewport();
@@ -122,7 +119,6 @@ test("manage an independent copy and expire trash at 30 days", async ({
     "true",
   );
   await page.reload();
-  await page.getByText("Open library").click();
   await expect(page.getByRole("heading", { level: 3 }).first()).toHaveText(
     "Field notes",
   );
@@ -133,7 +129,7 @@ test("manage an independent copy and expire trash at 30 days", async ({
   await expect(notes).toBeVisible();
   await page.clock.setFixedTime(new Date("2026-12-31T11:59Z"));
   await notes.getByText("Restore").click();
-  await page.getByText("All guides").click();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
   await expect(original).toBeVisible();
   await notes.getByText("Move to trash").click();
   await original.getByText("Move to trash").click();
@@ -145,8 +141,7 @@ test("manage an independent copy and expire trash at 30 days", async ({
     .click();
   await expect(notes).toHaveCount(0);
   await page.clock.setFixedTime(new Date("2027-01-30T11:59Z"));
-  await page.getByText("Back to account").click();
-  await page.getByText("Open library").click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByText("Trash", { exact: true }).click();
   await expect(page.getByText("Trash is empty")).toBeVisible();
 });
@@ -161,6 +156,8 @@ test("switching pilots hides the previous library", async ({ page }) => {
     discard.or(page.getByLabel("Email address", { exact: true })),
   ).toBeVisible();
   if (await discard.isVisible()) await discard.click();
+  await page.goto("/library");
+  await page.getByText("Continue with Google").waitFor();
   await page
     .getByLabel("Email address", { exact: true })
     .fill("ben@example.org");
@@ -170,7 +167,6 @@ test("switching pilots hides the previous library", async ({ page }) => {
     "http://127.0.0.1:3182/inbox?email=ben@example.org",
   );
   await page.goto(await mail.json());
-  await page.getByText("Open library").click();
   await expect(page.getByText("No saved guides yet")).toBeVisible();
   await expect(page.getByText("Forest ecology")).toHaveCount(0);
 });
@@ -221,7 +217,6 @@ test("resume moved work after restart and find archived courses", async ({
     page.getByRole("button", { name: "Trees · Spring", exact: true }),
   ).toBeVisible();
   await page.reload();
-  await click("Open library");
   await click("Home");
   await expect(
     page
@@ -292,7 +287,6 @@ test("Canvas imports match by origin, course ID and term independently of manual
     }
   }, pilots.ada);
   await page.reload();
-  await page.getByText("Open library").click();
   await expect(
     page.getByLabel("Course", { exact: true }).locator("option"),
   ).toHaveCount(7);
@@ -340,10 +334,10 @@ test("signed-in shortcuts navigate without interrupting typing", async ({
     "Create study guide",
     "Recent",
     "Favorites",
-    "All guides",
+    "Library",
     "Settings",
     "Trash",
-    "Back to account",
+    "Courses",
   ]) {
     await expect(
       sidebar.getByRole("button", { name, exact: true }),
@@ -356,7 +350,9 @@ test("signed-in shortcuts navigate without interrupting typing", async ({
     page.getByRole("button", { name: "Open sidebar" }),
   ).toBeFocused();
   await page.keyboard.press("Control+k");
-  const search = page.getByRole("searchbox");
+  const search = page.getByRole("combobox", {
+    name: "Guides, courses and actions",
+  });
   await expect(search).toBeFocused();
   await page.keyboard.type("n[");
   await expect(search).toHaveValue("n[");

@@ -27,19 +27,24 @@ test("Google sign-in saves optional setup across reloads and sign-out clears the
 }) => {
   await page.goto("/account");
   await page.getByText("Continue with Google").click({ timeout: 5000 });
+  await page.getByLabel("Preferred name").fill("Ada");
   await page.getByLabel("School").fill("North College");
   await page.getByLabel("Academic term").fill("Fall");
   await page.getByText("Save and continue").click();
-  await expect(page.getByText("Start with a PDF")).toBeVisible();
-  await expect(page.getByText("Set up Chrome")).toBeVisible();
-  await expect(page.getByText("North College · Fall")).toBeVisible();
+  await expect(page.getByText("Welcome back, Ada")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("North College · Fall")).toBeVisible();
+  await expect(page.getByText("Welcome back, Ada")).toBeVisible();
   await expect(page.getByText("Graph algorithms")).toHaveCount(0);
   const otherTab = await page.context().newPage();
   await otherTab.goto("/account");
-  await expect(otherTab.getByText("North College · Fall")).toBeVisible();
+  await otherTab.getByText("Settings", { exact: true }).click();
+  await expect(otherTab.getByLabel("School")).toHaveValue("North College");
+  await expect(otherTab.getByLabel("Academic term")).toHaveValue("Fall");
+  await page.getByLabel("Profile menu").click();
   await page.getByText("Sign out").click();
+  const discard = page.getByText("Discard and sign out");
+  await discard.or(page.getByText("Continue with Google")).waitFor();
+  if (await discard.isVisible()) await discard.click();
   await expect(otherTab.getByText("Continue with Google")).toBeVisible();
   await otherTab.close();
   await expect(page.getByText("Continue with Google")).toBeVisible();
@@ -48,8 +53,7 @@ test("Google sign-in saves optional setup across reloads and sign-out clears the
   await requestLink(page, "ben");
   await expect(page).toHaveTitle("Cortex · Account");
   await page.getByText("Skip setup").click();
-  await expect(page.getByText("Start with a PDF")).toBeVisible();
-  await expect(page.getByText("Set up Chrome")).toBeVisible();
+  await expect(page.getByText("Welcome back")).toBeVisible();
   await expect(page.getByText("ben@example.org")).toBeVisible();
   await expect(page.getByText(/North College|ada@example.org/)).toHaveCount(0);
 });
@@ -83,9 +87,13 @@ test("deleting a pilot account requires confirmation and leaves other students i
 }) => {
   await page.goto("/account");
   await requestLink(page, "lee");
+  await page.getByText("Skip setup").click();
+  await page.getByText("Settings", { exact: true }).click();
   await page.getByText("Delete account").click({ timeout: 5000 });
   await page.getByText("Cancel").click();
-  await expect(page.getByText("lee@example.org")).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByText("lee@example.org"),
+  ).toBeVisible();
   await page.getByText("Delete account").click();
   await page.getByText("Delete permanently").click();
   await expect(page.getByText("Continue with Google")).toBeVisible();

@@ -29,7 +29,7 @@ test("library requests enforce the authenticated pilot on reads and writes", asy
 import { seed, fillGuideTitle } from "./library-fixture";
 import type { Page } from "@playwright/test";
 async function login(page: Page, name = "sync") {
-  await page.goto("/account");
+  await page.goto("/library");
   const email = name + "@example.org";
   await page.getByLabel("Email address", { exact: true }).fill(email);
   await page.getByText("Send magic link").click();
@@ -41,7 +41,7 @@ async function login(page: Page, name = "sync") {
       })
     ).json(),
   );
-  await page.getByText("Open library").click();
+  await page.getByLabel("Profile menu").waitFor();
 }
 test("a second profile merges offline edits and cannot restore a permanently deleted copy", async ({
   page,
@@ -121,7 +121,7 @@ test("a second profile merges offline edits and cannot restore a permanently del
         (await remote()).some((g: { trashed?: number }) => g.trashed),
       )
       .toBe(false);
-    await page.getByText("All guides").click();
+    await page.getByRole("button", { name: "Library", exact: true }).click();
     await page.getByText("Move to trash").first().click();
     await page.getByText("Trash", { exact: true }).click();
     await page.getByText("Delete permanently").click();
@@ -133,7 +133,7 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await other.context().setOffline(false);
     await expect(other.getByText("Online title")).toHaveCount(0);
     await expect(remote()).resolves.toHaveLength(1);
-    await page.getByText("All guides").click();
+    await page.getByRole("button", { name: "Library", exact: true }).click();
     await page.getByText("Create study guide", { exact: true }).click();
     await page
       .getByLabel("Paste notes")
@@ -223,7 +223,6 @@ test("deleting before the first upload is acknowledged survives reconnect", asyn
   await expect(page.getByText("Trash is empty")).toBeVisible();
   await page.unroute("**/api/library?*");
   await page.reload();
-  await page.getByText("Open library").click();
   await expect(page.getByText("Library synced")).toBeVisible();
   const result = await page.request.get("/api/library?owner=" + pilots.retry, {
     headers: { Authorization: "Bearer retry" },
@@ -258,7 +257,6 @@ test("offline outlines and their copies stay on this device during successful sy
   await synced;
   expect(uploads.join("")).not.toContain("private canopy");
   await page.reload();
-  await page.getByText("Open library").click();
   await page.getByText("Study guide (copy)", { exact: true }).click();
   await expect(
     page.getByText("A private canopy survey.", { exact: true }).first(),

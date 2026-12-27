@@ -19,7 +19,11 @@ async function account(request: Request) {
       email: user.email,
       profile:
         typeof profile?.school === "string" && typeof profile.term === "string"
-          ? { school: profile.school, term: profile.term }
+          ? {
+              name: typeof profile.name === "string" ? profile.name : "",
+              school: profile.school,
+              term: profile.term,
+            }
           : null,
     },
     { headers: { "Cache-Control": "no-store" } },

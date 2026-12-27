@@ -1,4 +1,5 @@
 "use client";
+import { Palette } from "./palette";
 import { ViewTabs } from "./controls";
 import { EmptyFolder, OfflineNotice } from "./status";
 import {
@@ -17,6 +18,7 @@ import { GuideItem } from "./guides";
 const tabs = ["Recent", "In progress", "Favorites"];
 export default function Home() {
   const [guides, setGuides] = useState(samples);
+  const [palette, showPalette] = useState(false);
   const [query, setQuery] = useState("");
   const [course, setCourse] = useState("");
   const [tab, setTab] = useState("Recent");
@@ -85,16 +87,13 @@ export default function Home() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (document.querySelector('[role="menu"]')) return;
-      if (modal || preview || e.isComposing || e.altKey) return;
+      if (palette || modal || preview || e.isComposing || e.altKey) return;
       const k = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {
         if (k === "k") {
           e.preventDefault();
           closeOnPhone();
-          requestAnimationFrame(() => {
-            search.current?.focus();
-            search.current?.select();
-          });
+          showPalette(true);
         }
         if (k === "/") {
           e.preventDefault();
@@ -121,7 +120,7 @@ export default function Home() {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal, preview]);
+  }, [modal, preview, palette]);
   function item(guide: Guide, card = false) {
     return (
       <GuideItem
@@ -172,6 +171,19 @@ export default function Home() {
               <PanelLeftOpen />
             </button>
           )}
+          <Palette
+            open={palette}
+            setOpen={showPalette}
+            go={go}
+            guides={guides.map((g) => ({
+              label: g.title,
+              run: () => setPreview(g),
+            }))}
+            courses={courses.map((c) => ({
+              label: c.code + " · " + c.name,
+              run: () => chooseCourse(c.code),
+            }))}
+          />
           <label>
             <Search />
             <input
@@ -197,7 +209,6 @@ export default function Home() {
                 setQuery(e.target.value);
               }}
             />
-            <kbd>⌘ K</kbd>
           </label>
           <small>
             Sample workspace ·{" "}
