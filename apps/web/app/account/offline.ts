@@ -1,6 +1,6 @@
 export async function cacheReader() {
   await navigator.serviceWorker.register("/reader-worker.js", {
-    scope: "/account",
+    scope: "/",
   });
   await navigator.serviceWorker.ready;
   const cache = await caches.open("reader-shell-v1");

@@ -876,3 +876,55 @@ article header button:enabled:hover {
   color: var(--paper);
   background: var(--ink);
 }
+
+.modal {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.workspace-search {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-right: auto;
+  background: var(--tint);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+.palette {
+  width: min(92%, 560px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-height: 75dvh;
+}
+.palette [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.palette small {
+  white-space: nowrap;
+}
+.palette [role="option"]:hover {
+  background: var(--tint);
+}
+.palette [aria-selected="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.palette mark {
+  background: #ffe196;
+  color: #372808;
+  border-radius: 3px;
+}
+@media (max-width: 760px) {
+  .workspace-search span {
+    display: none;
+  }
+}

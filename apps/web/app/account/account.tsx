@@ -10,11 +10,20 @@ import {
   quickOutline,
   type CanvasDraft,
 } from "../creator";
+import {
+  rememberAuthTarget,
+  restoreAuthTarget,
+  pendingDestination,
+  enterWorkspace,
+  signInRoute,
+  visit,
+} from "../routes";
+import { Dialog } from "radix-ui";
 import { Library } from "../library";
 import { ActionDialogs, useActionDialog } from "../action-dialog";
 import { Button } from "../button";
 
-type Profile = { school: string; term: string };
+type Profile = { name: string; school: string; term: string };
 type Account = { id: string; email: string; profile: Profile | null };
 let client: SupabaseClient | undefined;
 
@@ -41,11 +50,12 @@ export default function AccountPage() {
       new URLSearchParams(location.hash.slice(1)).has("error")
     ) {
       history.replaceState(null, "", "/account");
-      if (code)
+      if (code) {
+        restoreAuthTarget();
         client.auth.exchangeCodeForSession(code).then(({ error }) => {
           if (error) setMessage(expired);
         });
-      else setMessage(expired);
+      } else setMessage(expired);
     }
     setAuth(client);
     const { data } = client.auth.onAuthStateChange((event, session) => {
@@ -58,13 +68,19 @@ export default function AccountPage() {
             localStorage.removeItem(key);
           void clearLibrary(owner);
         }
+        signInRoute(false);
         setLibrary(false);
       }
+      if (event === "INITIAL_SESSION" && !session) signInRoute(true);
+      if (session) setMessage("");
       setToken(session?.access_token ?? null);
     });
     return () => data.subscription.unsubscribe();
   }, []);
   const [library, setLibrary] = useState(false);
+  useEffect(() => {
+    if (!library) document.documentElement.dataset.theme = "system";
+  }, [library]);
   const browsing = library && !!token;
   return (
     <main className={browsing ? "max-w-none! p-0!" : "max-w-lg! pt-[10vh]!"}>
@@ -96,6 +112,7 @@ export default function AccountPage() {
               <p>Private pilot · Use your invited email address.</p>
               <Button
                 onClick={async () => {
+                  rememberAuthTarget();
                   const { error } = await auth.auth.signInWithOAuth({
                     provider: "google",
                     options: { redirectTo: location.origin + "/account" },
@@ -112,6 +129,7 @@ export default function AccountPage() {
                   const email = String(
                     new FormData(e.currentTarget).get("email"),
                   ).trim();
+                  rememberAuthTarget();
                   const { error } = await auth.auth.signInWithOtp({
                     email,
                     options: {
@@ -163,8 +181,18 @@ function Workspace({
   auth: SupabaseClient;
   notify: (message: string) => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const [settings, showSettings] = useState(false);
+  const [saving, setSaving] = useState(false);
   async function remove() {
+    if (
+      !(await confirmAction({
+        title: "Delete account?",
+        warning:
+          "Delete your account and saved library permanently? This cannot be undone.",
+        submit: "Delete permanently",
+      }))
+    )
+      return;
     try {
       const response = await fetch("/api/account", {
         method: "DELETE",
@@ -233,6 +261,14 @@ function Workspace({
       const account = await response.json();
       const key = await sessionKey(token);
       if (controller.signal.aborted) return;
+      if (
+        account.profile ||
+        pendingDestination() ||
+        location.pathname !== "/account"
+      ) {
+        enterWorkspace();
+        setLibrary(true);
+      }
       setAccount(account);
       localStorage.setItem(
         "verified-account",
@@ -252,6 +288,8 @@ function Workspace({
         cached?.key === (await sessionKey(token)) &&
         !controller.signal.aborted
       ) {
+        enterWorkspace();
+        setLibrary(true);
         setAccount(cached.account);
         return;
       }
@@ -291,6 +329,8 @@ function Workspace({
       if (!active) return false;
       if (data.quick) await quickOutline(account.id, draft);
       if (!active) return false;
+      visit(data.quick ? "/guides/" + encodeURIComponent(draft.id) : "/create");
+      showSettings(false);
       receive(data.quick ? { id: draft.id } : { draft, id: "" });
       setLibrary(true);
       return true;
@@ -301,133 +341,191 @@ function Workspace({
       delete window.receiveCanvas;
     };
   }, [account, token, auth, setLibrary]);
-  async function save(profile: Profile) {
-    const { error } = await auth.auth.updateUser({ data: { cortex: profile } });
-    if (error) setError("Could not save setup. Try again.");
-    else if (account) setAccount({ ...account, profile });
+
+  async function save(profile: Profile, next: string) {
+    if (!account || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { error } = await auth.auth.updateUser({
+        data: { cortex: profile },
+      });
+      if (error) throw error;
+      const updated = { ...account, profile };
+      localStorage.setItem(
+        "verified-account",
+        JSON.stringify({ key: await sessionKey(token), account: updated }),
+      );
+      setAccount(updated);
+      showSettings(false);
+      if (!library) {
+        enterWorkspace(next);
+        setLibrary(true);
+      }
+    } catch {
+      setError("Could not save setup. Try again.");
+    } finally {
+      setSaving(false);
+    }
   }
-  if (account && library)
+  const alert = error && <p role="alert">{error}</p>;
+  if (!account) return alert || <p>Checking pilot access…</p>;
+  if (!library)
     return (
       <>
-        {error && <p role="alert">{error}</p>}
-        <Library
-          key={incoming?.draft?.id ?? incoming?.id}
-          back={() => {
-            receive(undefined);
-            setLibrary(false);
-          }}
-          incoming={incoming}
-          token={token}
-          owner={account.id}
-          email={account.email}
-          syncStatus={syncStatus}
-          signOut={leave}
-        />
+        {alert}
+        <Setup save={save} saving={saving} />
+        <Button variant="secondary" onClick={leave}>
+          Sign out
+        </Button>
       </>
     );
   return (
     <>
-      {error && <p role="alert">{error}</p>}
-      {!account && !error && <p>Checking pilot access…</p>}
-      {account && (
-        <>
-          <p className="break-all">{account.email}</p>
-          <small>{syncStatus}</small>
-          <Button onClick={() => setLibrary(true)}>Open library</Button>
-          {account.profile ? (
-            <>
-              <h1>Get started</h1>
-              <p>
-                {[account.profile.school, account.profile.term]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              <section>
-                <h3>Start with a PDF</h3>
-                <p>
-                  Open your library and choose Create study guide to select PDFs
-                  or paste notes. No extension is needed.
-                </p>
-              </section>
-              <section>
-                <h3>Set up Chrome</h3>
-                <p>
-                  Install the Cortex extension in Chrome. On your UCR Canvas
-                  Modules page, choose Study with Cortex and select materials.
-                  Open the side panel to review your selection.
-                </p>
-              </section>
-            </>
-          ) : (
-            <Setup save={save} />
-          )}
-        </>
-      )}
-      <Button variant="secondary" onClick={leave}>
-        Sign out
-      </Button>
-      {account &&
-        (confirming ? (
-          <section className="grid gap-3">
-            <p>
-              Delete {account.email} and its saved library permanently? This
-              cannot be undone.
-            </p>
+      {!settings && alert}
+      <Library
+        key={incoming?.draft?.id ?? incoming?.id}
+        settings={() => showSettings(true)}
+        name={account.profile?.name || ""}
+        incoming={incoming}
+        token={token}
+        owner={account.id}
+        email={account.email}
+        syncStatus={syncStatus}
+        signOut={leave}
+      />
+      <Dialog.Root open={settings} onOpenChange={showSettings}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="overlay" />
+          <Dialog.Content className="modal">
+            <Dialog.Title>Account settings</Dialog.Title>
+            <Dialog.Description>{account.email}</Dialog.Description>
+            {alert}
+            <Setup profile={account.profile} save={save} saving={saving} />
             <Button variant="danger" onClick={remove}>
-              Delete permanently
+              Delete account
             </Button>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
-          </section>
-        ) : (
-          <Button variant="secondary" onClick={() => setConfirming(true)}>
-            Delete account
-          </Button>
-        ))}
+            <Dialog.Close asChild>
+              <Button variant="secondary">Close</Button>
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </>
   );
 }
 
-function Setup({ save }: { save: (profile: Profile) => void }) {
+function Setup({
+  save,
+  profile,
+  saving,
+}: {
+  save: (profile: Profile, next: string) => void;
+  profile?: Profile | null;
+  saving: boolean;
+}) {
+  const editing = profile !== undefined;
+  const [canvas, connect] = useState(false);
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        save({
-          school: String(data.get("school")).trim(),
-          term: String(data.get("term")).trim(),
-        });
+        const field = (key: string) => String(data.get(key) ?? "").trim();
+        save(
+          { name: field("name"), school: field("school"), term: field("term") },
+          field("next") || "/home",
+        );
       }}
     >
-      <h1>Welcome to Cortex</h1>
-      <p>Both fields are optional.</p>
-      <label>
-        School
-        <input
-          className="block w-full border rounded-lg p-3"
-          name="school"
-          maxLength={120}
-        />
-      </label>
-      <label>
-        Academic term
-        <input
-          className="block w-full border rounded-lg p-3"
-          name="term"
-          maxLength={80}
-        />
-      </label>
-      <Button>Save and continue</Button>
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={() => save({ school: "", term: "" })}
-      >
-        Skip setup
+      {!editing && (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 96 64"
+            style={{ width: 96, height: 64 }}
+          >
+            <rect
+              x="10"
+              y="14"
+              width="65"
+              height="44"
+              rx="8"
+              fill="#c9c0fc"
+              transform="rotate(-9 42 36)"
+            />
+            <rect x="20" y="16" width="64" height="44" rx="8" fill="#ffd4ce" />
+            <path
+              d="M32 31h40M32 40h24M32 49h30"
+              stroke="#99383c"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            <path
+              d="M78 0l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"
+              fill="#f6bc54"
+            />
+          </svg>
+          <h1>Welcome to Cortex</h1>
+          <p>Personalize your workspace. All fields are optional.</p>
+        </>
+      )}
+      {(
+        [
+          ["name", "Preferred name"],
+          ["school", "School"],
+          ["term", "Academic term"],
+        ] as const
+      ).map(([key, label]) => (
+        <label key={key}>
+          {label}
+          <input
+            className="block w-full border rounded-lg p-3"
+            name={key}
+            defaultValue={profile?.[key]}
+            maxLength={key === "school" ? 120 : 80}
+          />
+        </label>
+      ))}
+      {!editing && (
+        <>
+          <label>
+            Start with
+            <select
+              className="block w-full"
+              name="next"
+              onChange={(e) =>
+                connect(e.target.value === "/home?connect=canvas")
+              }
+            >
+              <option value="/home">Explore dashboard</option>
+              <option value="/create">Create study guide</option>
+              <option value="/home?connect=canvas">Connect Canvas</option>
+            </select>
+          </label>
+          {canvas && (
+            <p>
+              Keep this tab open. In Chrome, open a UCR Canvas Modules page,
+              choose Study with Cortex and select Connect account in the
+              extension.
+            </p>
+          )}
+        </>
+      )}
+      <Button disabled={saving}>
+        {saving ? "Saving…" : editing ? "Save changes" : "Save and continue"}
       </Button>
+      {!editing && (
+        <Button
+          disabled={saving}
+          type="button"
+          variant="secondary"
+          onClick={() => save({ name: "", school: "", term: "" }, "/home")}
+        >
+          Skip setup
+        </Button>
+      )}
     </form>
   );
 }

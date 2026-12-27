@@ -2,15 +2,12 @@ import { readFileSync } from "node:fs";
 import { chromium, test, expect, type Page } from "@playwright/test";
 
 async function start(page: Page) {
-  await page.goto("/account");
+  await page.goto("/library");
   await page.getByText("Continue with Google").click();
   await resume(page);
 }
 async function resume(page: Page) {
-  await page.getByText("Open library").click();
-  await page
-    .getByRole("button", { name: "Create study guide" })
-    .click({ timeout: 4000 });
+  await page.getByRole("button", { name: "Create study guide" }).click();
 }
 test("private outline resumes locally and reopens with evidence", async ({
   page,
@@ -28,7 +25,6 @@ test("private outline resumes locally and reopens with evidence", async ({
     .getByRole("textbox", { name: "Instructions" })
     .fill("Compare trees");
   await page.reload();
-  await resume(page);
   await expect(page.getByRole("textbox", { name: "Instructions" })).toHaveValue(
     "Compare trees",
   );
@@ -63,7 +59,6 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   await first.uncheck();
   await page.getByLabel("Paste notes").fill("Synthetic sunlight.");
   await page.reload();
-  await resume(page);
   await page.getByLabel("Reconnect 1").setInputFiles(files[0]);
   await expect(first).toBeVisible();
   await page.getByLabel("Reconnect 2").setInputFiles(files[1]);
@@ -114,8 +109,6 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
     [4, 1],
   ]);
   await page.reload();
-  await page.getByText("Open library").click();
-  await page.getByRole("button", { name: "Study guide", exact: true }).click();
   await expect(page.getByText(/1 · same.pdf .*Page 2/)).toBeVisible();
   await expect(page.getByText(/2 · same.pdf .*Page 3/)).toBeVisible();
   await expect(
@@ -157,7 +150,7 @@ test("drafts follow the pilot and course across a browser restart", async ({
     await context.close();
     context = await launch();
     const page = await context.newPage();
-    await page.goto("/account");
+    await page.goto("/library");
     await resume(page);
     await page
       .getByRole("combobox", { name: "Course", exact: true })
@@ -169,6 +162,8 @@ test("drafts follow the pilot and course across a browser restart", async ({
       .getByRole("dialog")
       .getByRole("button", { name: "Discard and sign out" })
       .click();
+    await page.goto("/library");
+    await page.getByText("Continue with Google").waitFor();
     await page
       .getByLabel("Email address", { exact: true })
       .fill("ben@example.org");
@@ -301,14 +296,10 @@ test("accepted generation survives closing Chrome and saves once", async ({
     await context.close();
     context = await launch();
     const back = await context.newPage();
-    await back.goto("/account");
-    await back.getByText("Open library").click();
+    await back.goto("/library");
     await expect(back.getByText(/Guide ready/)).toBeVisible();
     await back.reload();
-    await back.getByText("Open library").click();
-    await back
-      .getByRole("button", { name: "Study guide", exact: true })
-      .click();
+
     await expect(back.getByText("Citations")).toBeVisible();
   } finally {
     await context.close();
@@ -321,7 +312,7 @@ test("a second tab cannot replace a pending guide and cancellation keeps the dra
 }) => {
   await start(page);
   const second = await context.newPage();
-  await second.goto("/account");
+  await second.goto("/library");
   await resume(second);
   for (const tab of [page, second]) {
     await tab

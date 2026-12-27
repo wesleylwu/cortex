@@ -1,1 +1,13 @@
-export default { devIndicators: false };
+export default {
+  devIndicators: false,
+  async rewrites() {
+    return [
+      "/home",
+      "/library",
+      "/courses",
+      "/courses/:id",
+      "/create",
+      "/guides/:id",
+    ].map((source) => ({ source, destination: "/account" }));
+  },
+};

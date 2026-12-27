@@ -9,19 +9,34 @@ import { accountURL } from "../canvas/account";
 
 async function verify() {
   const tabs = (await browser.tabs.query({ currentWindow: true })).filter(
-    (t) => t.url === accountURL,
+    ({ url }) => {
+      if (!url) return false;
+      const page = new URL(url);
+      return (
+        url === accountURL ||
+        (page.origin === new URL(accountURL).origin &&
+          /^\/(home|library|courses(\/[^/]+)?|create|guides\/[^/]+)$/.test(
+            page.pathname,
+          ))
+      );
+    },
   );
   const tabId = tabs[0]?.id;
   if (tabs.length !== 1 || tabId === undefined) throw Error();
   const [reply] = await browser.scripting.executeScript({
     target: { tabId },
     world: "MAIN",
-    args: [accountURL],
+    args: [tabs[0].url!],
     func: async (url: string) =>
       location.href === url ? await window.cortexAccount?.() : undefined,
   });
   if (!reply?.result || !reply.documentId) throw Error();
-  return { ...reply.result, tabId, documentId: reply.documentId };
+  return {
+    ...reply.result,
+    url: tabs[0].url!,
+    tabId,
+    documentId: reply.documentId,
+  };
 }
 
 export function CanvasTransfer({
@@ -71,7 +86,7 @@ export function CanvasTransfer({
       const [reply] = await browser.scripting.executeScript({
         target: { tabId: target.tabId, documentIds: [target.documentId] },
         world: "MAIN",
-        args: [accountURL, target.session, data],
+        args: [target.url, target.session, data],
         func: async (url: string, session: string, selection: Transfer) =>
           location.href === url &&
           (await window.receiveCanvas?.(session, selection)),

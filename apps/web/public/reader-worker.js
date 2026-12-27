@@ -5,13 +5,19 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   const shell =
-    request.mode === "navigate" && url.pathname === "/account" && !url.search;
+    request.mode === "navigate" &&
+    ((url.pathname === "/account" && !url.search) ||
+      /^\/(home|library|create|courses(\/[^/]+)?|guides\/[^/]+)$/.test(
+        url.pathname,
+      ));
   if (!shell && !url.pathname.startsWith("/_next/static/")) return;
   event.respondWith(
     fetch(request).catch(async () => {
       const cache = await caches.open("reader-shell-v1");
       return (
-        (await cache.match(request, { ignoreVary: true })) ?? Response.error()
+        (await cache.match(shell ? "/account" : request, {
+          ignoreVary: true,
+        })) ?? Response.error()
       );
     }),
   );

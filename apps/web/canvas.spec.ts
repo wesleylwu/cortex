@@ -67,9 +67,9 @@ test("Canvas selection stays local through review and quick creation", async ({
     await expect(panel.getByRole("alert")).toBeVisible();
     await site.bringToFront();
     await expect(connect).toBeHidden();
-    await site.goto(baseURL + "/account");
+    await site.goto(baseURL + "/library");
     await site.getByText("Continue with Google").click();
-    await site.getByText("Open library").waitFor();
+    await site.getByLabel("Profile menu").waitFor();
     await canvas.bringToFront();
     await connect.click();
     await expect(panel.getByText(/ada@example.org/)).toBeVisible();
@@ -123,8 +123,9 @@ test("Canvas selection stays local through review and quick creation", async ({
       site.getByRole("heading", { name: "Edited selection" }),
     ).toBeVisible();
     await site.reload();
-    await site.getByText("Open library").click();
-    await site.getByText("Edited selection", { exact: true }).first().click();
+    await expect(
+      site.getByRole("heading", { name: "Edited selection" }),
+    ).toBeVisible();
     await expect(site.locator("blockquote").first()).toContainText(
       "The canopy shelters birds.",
     );
@@ -137,11 +138,9 @@ test("Canvas selection stays local through review and quick creation", async ({
     await quick.click();
     await expect(site.getByText("Citations")).toBeVisible();
     await site.reload();
-    await site.getByText("Open library").click();
-    await site
-      .getByText("UCR · 42 study guide", { exact: true })
-      .first()
-      .click();
+    await expect(
+      site.getByRole("heading", { name: "UCR · 42 study guide" }),
+    ).toBeVisible();
     await expect(site.locator("blockquote").first()).toContainText(
       "The canopy shelters birds.",
     );

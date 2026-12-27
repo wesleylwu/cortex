@@ -76,7 +76,6 @@ export async function seed(page: Page, owner = pilots.ada) {
     });
   }, owner);
   await page.reload();
-  await page.getByText("Open library").click();
 }
 
 export async function fillGuideTitle(page: Page, title: string) {

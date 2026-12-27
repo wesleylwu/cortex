@@ -52,7 +52,9 @@ test("keyboard commands respect typing, focus and navigation", async ({
   page,
 }) => {
   const nav = page.getByRole("navigation");
-  const search = page.getByRole("searchbox");
+  const search = page.getByRole("combobox", {
+    name: "Guides, courses and actions",
+  });
   await nav.getByText("Library").click();
   await expect(page.getByRole("listitem")).toHaveCount(7);
   await nav.getByText("CS 141").click();
@@ -85,7 +87,7 @@ test("keyboard commands respect typing, focus and navigation", async ({
   await page.keyboard.type("n[");
   await expect(search).toHaveValue("n[");
   await expect(nav).toBeHidden();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("n");
   await expect(
