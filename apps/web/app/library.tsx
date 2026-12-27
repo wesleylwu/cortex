@@ -1,9 +1,29 @@
+import {
+  Archive,
+  BookOpen,
+  Clock,
+  House,
+  Keyboard,
+  LibraryBig,
+  LogOut,
+  Pin,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Settings2,
+  Star,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+import { Button } from "./button";
+import { Progress } from "./guides";
+import { EmptyFolder } from "./status";
 import { retentionDays, type Preset, type Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
-import { commands } from "./navigation";
+import { commands, SidebarBrand, useSidebar } from "./navigation";
 import { useEffect, useState, useRef } from "react";
 import { liveQuery } from "dexie";
 import {
@@ -14,13 +34,29 @@ import {
   type SavedGuide,
 } from "./library-store";
 
+const destinations = [
+  ["Home", House],
+  ["All guides", LibraryBig],
+  ["Recent", Clock],
+  ["In progress", BookOpen],
+  ["Favorites", Star],
+  ["Archived", Archive],
+  ["Trash", Trash2],
+] as const;
+
 export function Library({
   owner,
   token,
   incoming,
   back,
+  email,
+  syncStatus,
+  signOut,
 }: {
   back: () => void;
+  email: string;
+  syncStatus: string;
+  signOut: () => void;
   incoming?: { draft?: CanvasDraft; id: string };
   owner: string;
   token: string;
@@ -100,7 +136,7 @@ export function Library({
   }, [owner]);
   const [tab, setTab] = useState("All guides");
   const home = tab === "Home";
-  const [feed, setFeed] = useState("Recent");
+  const activityView = home || tab === "Recent" || tab === "In progress";
   const trash = tab === "Trash";
   async function handleGuideAction(
     g: SavedGuide,
@@ -140,9 +176,7 @@ export function Library({
     .filter((g) => {
       if (
         (!trash && !!g.archived !== (tab === "Archived")) ||
-        (home &&
-          feed === "In progress" &&
-          !(g.progress > 0 && g.progress < 100)) ||
+        (tab === "In progress" && !(g.progress > 0 && g.progress < 100)) ||
         trash !== (g.trashed !== undefined) ||
         (tab === "Favorites" && !g.favorite)
       )
@@ -159,7 +193,7 @@ export function Library({
       );
     })
     .sort((a, b) =>
-      home
+      activityView
         ? recent(b) - recent(a)
         : Number(!!b.pinned) - Number(!!a.pinned) ||
           (sort === "Title"
@@ -174,18 +208,23 @@ export function Library({
     select(id);
   });
   const guide = items?.find((g) => g.id === selected);
-  const [expanded, expand] = useState(true);
+  const { expanded = true, expand, closeOnPhone } = useSidebar();
   const sidebar = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const theme = useRef<HTMLSelectElement>(null);
-  const coursePanel = useRef<HTMLDivElement>(null);
+  const coursePanel = useRef<HTMLElement>(null);
+  function toggleSidebar() {
+    expand((current) => !current);
+    requestAnimationFrame(() => sidebar.current?.focus());
+  }
 
   function navigate(
     destination:
       (typeof commands)[number] | "All guides" | "Archived" | "In progress",
   ) {
-    filter(empty);
+    if (destination !== "Create study guide") filter(empty);
+    closeOnPhone();
     switch (destination) {
       case "Keyboard shortcuts":
         help.current?.showModal();
@@ -194,20 +233,11 @@ export function Library({
         create(true);
         break;
       case "Settings":
-        theme.current?.focus();
+        requestAnimationFrame(() => theme.current?.focus());
         break;
       case "Courses":
         expand(true);
         requestAnimationFrame(() => coursePanel.current?.focus());
-        break;
-      case "In progress":
-        setTab("Home");
-        setFeed(destination);
-        break;
-      case "Recent":
-      case "Home":
-        setTab("Home");
-        setFeed("Recent");
         break;
       default:
         setTab(destination === "Library" ? "All guides" : destination);
@@ -227,8 +257,8 @@ export function Library({
             search.current?.focus();
             search.current?.select();
           };
-          if (search.current) focusSearch();
-          else requestAnimationFrame(focusSearch);
+          closeOnPhone();
+          requestAnimationFrame(focusSearch);
         } else if (key === "/") {
           e.preventDefault();
           help.current?.showModal();
@@ -247,8 +277,7 @@ export function Library({
       )
         return;
       if (key === "[") {
-        expand((current) => !current);
-        sidebar.current?.focus();
+        toggleSidebar();
       }
       if (key === "n") {
         e.preventDefault();
@@ -259,23 +288,161 @@ export function Library({
     return () => window.removeEventListener("keydown", onKey);
   }, [creating, guide, snapshot]);
 
+  const notices = (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {generation.message && <p role="status">{generation.message}</p>}
+      {generation.error && <p role="alert">{generation.error}</p>}
+      {generation.pending && (
+        <button onClick={generation.cancel}>Cancel generation</button>
+      )}
+    </>
+  );
+  if (creating || guide)
+    return (
+      <section
+        aria-label="Study guides"
+        className="mx-auto max-w-6xl p-5 grid gap-4 wrap-anywhere"
+      >
+        <div className="flex gap-4 flex-wrap items-center">
+          <button className="link" onClick={back}>
+            Back to account
+          </button>
+          <small>{syncStatus}</small>
+          <button className="ml-auto" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
+        {notices}
+        {creating ? (
+          <Creator
+            presets={snapshot?.presets ?? []}
+            canvas={canvas}
+            owner={owner}
+            generation={generation}
+            courses={courses.filter((c) => !c.archived)}
+            initial={filters.course}
+            close={(id) => {
+              setCanvas(undefined);
+              create(false);
+              select(id ?? "");
+            }}
+          />
+        ) : (
+          guide && (
+            <Reader
+              owner={owner}
+              key={guide.id}
+              guide={guide}
+              close={() => select("")}
+            />
+          )
+        )}
+      </section>
+    );
+  const cards = home || grid;
   return (
     <section
       aria-label="Study guides"
-      className="grid gap-4 min-w-0 wrap-anywhere"
+      className="workspace personal wrap-anywhere"
+      data-expanded={expanded}
     >
-      {(creating || guide) && (
-        <button className="link justify-self-start" onClick={back}>
-          Back to account
-        </button>
-      )}
-      {!guide && (
-        <>
-          <h1>{home ? "Home" : "Library"}</h1>
-          <p>
-            Offline outlines, files and drafts stay on this device. Other guides
-            and citation excerpts sync to your account.
-          </p>
+      <nav
+        hidden={!expanded}
+        ref={coursePanel}
+        tabIndex={-1}
+        aria-label="Library sidebar"
+      >
+        <SidebarBrand
+          toggleRef={expanded ? sidebar : undefined}
+          close={toggleSidebar}
+        />
+        <Button
+          disabled={!snapshot}
+          onClick={() => navigate("Create study guide")}
+        >
+          <Plus />
+          Create study guide
+        </Button>
+        {destinations.map(([destination, Icon]) => {
+          const active = tab === destination;
+          return (
+            <button
+              key={destination}
+              aria-current={active ? "page" : undefined}
+              aria-pressed={active}
+              onClick={() => navigate(destination)}
+            >
+              <Icon />
+              {destination}
+            </button>
+          );
+        })}
+        <hr />
+        <Courses
+          owner={owner}
+          courses={ranked}
+          choose={(c) => {
+            closeOnPhone();
+            filter({ ...empty, course: c.id });
+            setTab(c.archived ? "Archived" : "All guides");
+          }}
+        />
+
+        <div className="mt-auto">
+          <hr />
+          <button onClick={() => navigate("Settings")}>
+            <Settings2 />
+            Settings
+          </button>
+          <button onClick={back}>
+            <UserRound />
+            Back to account
+          </button>
+          <button onClick={signOut}>
+            <LogOut />
+            Sign out
+          </button>
+        </div>
+      </nav>
+      <div className="flex-1 min-w-0">
+        <div className="toolbar">
+          {!expanded && (
+            <button
+              aria-label="Open sidebar"
+              aria-expanded={expanded}
+              ref={sidebar}
+              onClick={toggleSidebar}
+            >
+              <PanelLeftOpen />
+            </button>
+          )}
+          <label>
+            <Search />
+            <input
+              ref={search}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                const command = commands.find((c) => c.toLowerCase() === query);
+                if (command) {
+                  e.currentTarget.blur();
+                  navigate(command);
+                }
+              }}
+              type="search"
+              aria-label="Search library"
+              placeholder="Search guides"
+              value={filters.query}
+              onChange={(e) => filter({ ...filters, query: e.target.value })}
+            />
+            <kbd>⌘ K</kbd>
+          </label>
+          <button
+            aria-label="Keyboard shortcuts"
+            onClick={() => help.current?.showModal()}
+          >
+            <Keyboard />
+          </button>
           <label>
             Theme{" "}
             <select
@@ -300,328 +467,237 @@ export function Library({
               <option value="system">System</option>
             </select>
           </label>
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {generation.message && <p role="status">{generation.message}</p>}
-      {generation.error && <p role="alert">{generation.error}</p>}
-      {generation.pending && (
-        <button onClick={generation.cancel}>Cancel generation</button>
-      )}
-      {creating ? (
-        <Creator
-          presets={snapshot?.presets ?? []}
-          canvas={canvas}
-          owner={owner}
-          generation={generation}
-          courses={courses.filter((c) => !c.archived)}
-          initial={filters.course}
-          close={(id) => {
-            setCanvas(undefined);
-            create(false);
-            select(id ?? "");
-          }}
-        />
-      ) : guide ? (
-        <Reader
-          owner={owner}
-          key={guide.id}
-          guide={guide}
-          close={() => select("")}
-        />
-      ) : (
-        <div
-          className={
-            expanded
-              ? "grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]"
-              : "grid min-w-0"
-          }
-        >
-          <div
-            hidden={!expanded}
-            ref={coursePanel}
-            tabIndex={-1}
-            role="navigation"
-            aria-label="Library sidebar"
+        </div>
+        <div className="mx-auto max-w-[1240px] px-[5%] py-8">
+          {notices}
+          <small>
+            {email}
+            {syncStatus && " · " + syncStatus}
+          </small>
+          <h1>
+            {home ? "Welcome back" : tab === "All guides" ? "Library" : tab}
+          </h1>
+          <p>
+            {home
+              ? "Pick up where you left off."
+              : "Offline outlines, files and drafts stay on this device. Other guides and citation excerpts sync to your account."}
+          </p>
+          <dialog
+            className="m-auto rounded-2xl p-6 max-w-sm bg-[var(--paper)] text-inherit open:grid gap-4 backdrop:bg-black/40"
+            ref={help}
+            aria-labelledby="shortcut-title"
           >
-            <div className="grid gap-1 mb-4 border-b pb-4 [&_button]:text-left [&_button]:rounded-lg [&_button]:p-2">
-              <button
-                className="link"
-                disabled={!snapshot}
-                onClick={() => create(true)}
-              >
-                Create study guide
-              </button>
-              {(
-                [
-                  "Home",
-                  "All guides",
-                  "Recent",
-                  "In progress",
-                  "Favorites",
-                  "Archived",
-                  "Trash",
-                ] as const
-              ).map((destination) => (
-                <button
-                  key={destination}
-                  className="aria-pressed:bg-[var(--active)] aria-pressed:font-semibold"
-                  aria-pressed={
-                    home ? feed === destination : tab === destination
-                  }
-                  onClick={() => navigate(destination)}
-                >
-                  {destination}
-                </button>
-              ))}
-              <button onClick={() => navigate("Settings")}>Settings</button>
-              <button onClick={back}>Back to account</button>
-            </div>
-            <Courses
-              owner={owner}
-              courses={ranked}
-              choose={(c) => {
-                filter({ ...empty, course: c.id });
-                setTab(c.archived ? "Archived" : "All guides");
-              }}
-            />
-          </div>
-          <div className="grid content-start gap-4 min-w-0">
-            <div className="flex flex-wrap gap-4">
-              <button
-                ref={sidebar}
-                aria-expanded={expanded}
-                onClick={() => expand(!expanded)}
-              >
-                {expanded ? "Close sidebar" : "Open sidebar"}
-              </button>
-              <button onClick={() => help.current?.showModal()}>
-                Keyboard shortcuts
-              </button>
-            </div>
-            <dialog
-              className="m-auto rounded-2xl p-6 max-w-sm bg-[var(--paper)] text-inherit open:grid gap-4 backdrop:bg-black/40"
-              ref={help}
-              aria-labelledby="shortcut-title"
-            >
-              <h2 id="shortcut-title">Keyboard shortcuts</h2>
-              <p>⌘ or Ctrl + K opens search. Type a command and press Enter.</p>
-              <p>{commands.join(" · ")}</p>
-              <p>
-                ⌘ or Ctrl + / opens shortcuts. [ toggles the sidebar. N creates
-                a guide. Escape dismisses shortcuts or clears search.
-              </p>
-              <button className="link" onClick={() => help.current?.close()}>
-                Close
-              </button>
-            </dialog>
-            {trash && (
-              <p>Guides are permanently deleted after {retentionDays} days.</p>
-            )}
-            {home ? (
-              <h2>{feed === "Recent" ? "Continue studying" : feed}</h2>
-            ) : (
-              <>
-                <input
-                  ref={search}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-                    const command = commands.find(
-                      (c) => c.toLowerCase() === query,
-                    );
-                    if (command) {
-                      e.currentTarget.blur();
-                      navigate(command);
-                    }
-                  }}
-                  type="search"
-                  className="border rounded-lg p-3"
-                  aria-label="Search library"
-                  placeholder="Search titles, courses and guide content"
-                  value={filters.query}
-                  onChange={(e) =>
-                    filter({ ...filters, query: e.target.value })
-                  }
-                />
-                <div className="library-filters flex flex-wrap items-end gap-3">
-                  {(["course", "term"] as const).map((key) => (
-                    <label className="capitalize" key={key}>
-                      {key}
-                      <select
-                        aria-label={key === "course" ? "Course" : "Term"}
-                        value={filters[key]}
-                        onChange={(e) =>
-                          filter({ ...filters, [key]: e.target.value })
-                        }
-                      >
-                        <option value="">All {key}s</option>
-                        {key === "course"
-                          ? ranked.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {courses.filter((o) => o.name === c.name)
-                                  .length > 1
-                                  ? courseLabel(c)
-                                  : c.name}
-                              </option>
-                            ))
-                          : [...new Set(courses.map((c) => c.term))]
-                              .sort()
-                              .map((value) => (
-                                <option key={value}>{value}</option>
-                              ))}
-                      </select>
-                    </label>
-                  ))}
-                  {(["from", "to"] as const).map((key) => (
-                    <label key={key}>
-                      Created {key}
-                      <input
-                        type="date"
-                        value={filters[key]}
-                        onChange={(e) =>
-                          filter({ ...filters, [key]: e.target.value })
-                        }
-                      />
-                    </label>
-                  ))}
-                  <button className="link" onClick={() => filter(empty)}>
-                    Clear filters
-                  </button>
-                </div>
-                <div className="tabs flex-wrap">
-                  <button
-                    aria-pressed={!grid}
-                    onClick={() => toggleGrid(false)}
-                  >
-                    List
-                  </button>
-                  <button aria-pressed={grid} onClick={() => toggleGrid(true)}>
-                    Grid
-                  </button>
-                  <select
-                    aria-label="Sort by"
-                    className="ml-auto"
-                    value={sort}
-                    onChange={(e) => order(e.target.value)}
-                  >
-                    <option>Newest</option>
-                    <option>Oldest</option>
-                    <option>Title</option>
-                  </select>
-                </div>
-              </>
-            )}
-            <div className={grid ? "cards" : "grid gap-3"}>
-              {results.map((g) => (
-                <article className="lavender min-w-0" key={g.id}>
-                  <header style={{ borderLeft: "5px solid " + g.color }}>
-                    {g.localOnly && "This device only · "}
-                    {g.pinned && "Pinned · "}
-                    {g.course} · {g.term}
-                  </header>
-                  <div className="p-4 grid gap-3">
-                    <h3>
-                      <button
-                        className="text-left"
-                        onClick={() => {
-                          select(g.id);
-                          if (!trash) void handleGuideAction(g, "Open");
-                        }}
-                      >
-                        {g.title}
-                      </button>
-                    </h3>
-                    <small>
-                      {new Date(g.created).toLocaleDateString()} · {g.progress}%
-                      read
-                      {home && (
-                        <>
-                          {" "}
-                          ·{" "}
-                          {
-                            new Set(
-                              g.versions
-                                .at(-1)
-                                ?.citations.map((c) => c.sourceId),
-                            ).size
-                          }{" "}
-                          cited sources ·{" "}
-                          {g.opened
-                            ? "Last opened " +
-                              new Date(g.opened).toLocaleString()
-                            : "Unopened"}
-                        </>
-                      )}
-                    </small>
-                    <div className="flex gap-3 flex-wrap">
-                      {!trash && (
-                        <label>
-                          Move guide{" "}
-                          <select
-                            className="max-w-full"
-                            value={g.courseId}
-                            onChange={(e) =>
-                              handleGuideAction(g, { courseId: e.target.value })
-                            }
-                          >
-                            {ranked.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {courseLabel(c)}
-                              </option>
+            <h2 id="shortcut-title">Keyboard shortcuts</h2>
+            <p>⌘ or Ctrl + K opens search. Type a command and press Enter.</p>
+            <p>{commands.join(" · ")}</p>
+            <p>
+              ⌘ or Ctrl + / opens shortcuts. [ toggles the sidebar. N creates a
+              guide. Escape dismisses shortcuts or clears search.
+            </p>
+            <button className="link" onClick={() => help.current?.close()}>
+              Close
+            </button>
+          </dialog>
+          {trash && (
+            <p>Guides are permanently deleted after {retentionDays} days.</p>
+          )}
+          {activityView ? (
+            <h2>
+              {query
+                ? "Search results"
+                : home
+                  ? "Continue studying"
+                  : "Study guides"}
+            </h2>
+          ) : (
+            <>
+              <div className="heading">
+                <h2>{query ? "Search results" : "Study guides"}</h2>
+              </div>
+              <div className="library-filters flex flex-wrap items-end gap-3">
+                {(["course", "term"] as const).map((key) => (
+                  <label className="capitalize" key={key}>
+                    {key}
+                    <select
+                      aria-label={key === "course" ? "Course" : "Term"}
+                      value={filters[key]}
+                      onChange={(e) =>
+                        filter({ ...filters, [key]: e.target.value })
+                      }
+                    >
+                      <option value="">All {key}s</option>
+                      {key === "course"
+                        ? ranked.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {courses.filter((o) => o.name === c.name).length >
+                              1
+                                ? courseLabel(c)
+                                : c.name}
+                            </option>
+                          ))
+                        : [...new Set(courses.map((c) => c.term))]
+                            .sort()
+                            .map((value) => (
+                              <option key={value}>{value}</option>
                             ))}
-                          </select>
-                        </label>
-                      )}
-                      {(
-                        (trash
-                          ? ["Restore", "Delete permanently"]
-                          : [
-                              "Favorite",
-                              "Pin",
-                              "Rename",
-                              "Duplicate",
-                              "Move to trash",
-                            ]) as Action[]
-                      ).map((action) => (
-                        <button
-                          key={action}
-                          onClick={() => handleGuideAction(g, action)}
-                          className="aria-pressed:font-bold aria-pressed:underline"
-                          aria-pressed={
-                            action === "Favorite"
-                              ? !!g.favorite
-                              : action === "Pin"
-                                ? !!g.pinned
-                                : undefined
+                    </select>
+                  </label>
+                ))}
+                {(["from", "to"] as const).map((key) => (
+                  <label key={key}>
+                    Created {key}
+                    <input
+                      type="date"
+                      value={filters[key]}
+                      onChange={(e) =>
+                        filter({ ...filters, [key]: e.target.value })
+                      }
+                    />
+                  </label>
+                ))}
+                <button className="link" onClick={() => filter(empty)}>
+                  Clear filters
+                </button>
+              </div>
+              <div className="tabs flex-wrap">
+                <button aria-pressed={!grid} onClick={() => toggleGrid(false)}>
+                  List
+                </button>
+                <button aria-pressed={grid} onClick={() => toggleGrid(true)}>
+                  Grid
+                </button>
+                <select
+                  aria-label="Sort by"
+                  className="ml-auto"
+                  value={sort}
+                  onChange={(e) => order(e.target.value)}
+                >
+                  <option>Newest</option>
+                  <option>Oldest</option>
+                  <option>Title</option>
+                </select>
+              </div>
+            </>
+          )}
+          <div className={cards ? "cards" : "rows guide-list"}>
+            {results.map((g) => (
+              <article
+                className="saved-guide lavender min-w-0"
+                key={g.id}
+                style={{ "--bar": g.color ?? "#7953cd" } as React.CSSProperties}
+              >
+                <header>
+                  <BookOpen />
+                  {g.localOnly && "This device only · "}
+                  {g.pinned && "Pinned · "}
+                  {g.course} · {g.term}
+                </header>
+                <div className="guide-body p-5">
+                  <h3>
+                    <button
+                      className="text-left"
+                      onClick={() => {
+                        select(g.id);
+                        if (!trash) void handleGuideAction(g, "Open");
+                      }}
+                    >
+                      {g.title}
+                    </button>
+                  </h3>
+                  <small>
+                    {new Date(g.created).toLocaleDateString()}
+                    {activityView && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        {
+                          new Set(
+                            g.versions.at(-1)?.citations.map((c) => c.sourceId),
+                          ).size
+                        }{" "}
+                        cited sources ·{" "}
+                        {g.opened
+                          ? "Last opened " + new Date(g.opened).toLocaleString()
+                          : "Unopened"}
+                      </>
+                    )}
+                  </small>
+                  <Progress progress={g.progress} />
+                  <div className="guide-tools flex gap-3 flex-wrap">
+                    {!trash && (
+                      <label>
+                        Move guide{" "}
+                        <select
+                          className="max-w-full"
+                          value={g.courseId}
+                          onChange={(e) =>
+                            handleGuideAction(g, { courseId: e.target.value })
                           }
                         >
-                          {action}
-                        </button>
-                      ))}
-                    </div>
+                          {ranked.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {courseLabel(c)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {(
+                      (trash
+                        ? ["Restore", "Delete permanently"]
+                        : [
+                            "Favorite",
+                            "Pin",
+                            "Rename",
+                            "Duplicate",
+                            "Move to trash",
+                          ]) as Action[]
+                    ).map((action) => (
+                      <button
+                        key={action}
+                        onClick={() => handleGuideAction(g, action)}
+                        className="aria-pressed:font-bold aria-pressed:underline"
+                        aria-pressed={
+                          action === "Favorite"
+                            ? !!g.favorite
+                            : action === "Pin"
+                              ? !!g.pinned
+                              : undefined
+                        }
+                      >
+                        {action === "Favorite" && <Star />}
+                        {action === "Pin" && <Pin />}
+                        {action}
+                      </button>
+                    ))}
                   </div>
-                </article>
-              ))}
-            </div>
-            {items && !results.length && (
-              <p>
-                {home
-                  ? items.length
-                    ? "Nothing here yet. Check All guides or Archived."
-                    : courses.length
-                      ? "Your first saved guide will appear here."
-                      : "Create a course to organize your first guide."
-                  : trash && !items.some((g) => g.trashed !== undefined)
-                    ? "Trash is empty"
-                    : items.length
-                      ? "No matching guides"
-                      : "No saved guides yet"}
-              </p>
-            )}
-            {!error && !items && <p>Loading guides…</p>}
+                </div>
+              </article>
+            ))}
           </div>
+          {items && !results.length && (
+            <div className="empty">
+              <EmptyFolder />
+              <p>
+                {query
+                  ? "No matching guides"
+                  : activityView
+                    ? items.length
+                      ? "Nothing here yet. Check All guides or Archived."
+                      : courses.length
+                        ? "Your first saved guide will appear here."
+                        : "Create a course to organize your first guide."
+                    : trash && !items.some((g) => g.trashed !== undefined)
+                      ? "Trash is empty"
+                      : items.length
+                        ? "No matching guides"
+                        : "No saved guides yet"}
+              </p>
+            </div>
+          )}
+          {!error && !items && <p>Loading guides…</p>}
         </div>
-      )}
+      </div>
     </section>
   );
 }

@@ -64,12 +64,17 @@ export default function AccountPage() {
     return () => data.subscription.unsubscribe();
   }, []);
   const [library, setLibrary] = useState(false);
+  const browsing = library && !!token;
   return (
-    <main className={library && token ? "" : "max-w-lg! pt-[10vh]!"}>
-      <a href="/" className="text-xl font-bold">
-        cortex
-      </a>
-      <article className="mt-6 p-6 grid gap-5">
+    <main className={browsing ? "max-w-none! p-0!" : "max-w-lg! pt-[10vh]!"}>
+      {!browsing && (
+        <a href="/" className="text-xl font-bold">
+          cortex
+        </a>
+      )}
+      <div
+        className={browsing ? undefined : "account-card mt-6 p-6 grid gap-5"}
+      >
         {message && <p role="status">{message}</p>}
         {auth &&
           (token === undefined ? (
@@ -133,10 +138,12 @@ export default function AccountPage() {
               </form>
             </>
           ))}
-      </article>
-      <a href="/" className="inline-block mt-5 underline">
-        Explore the separate sample workspace
-      </a>
+      </div>
+      {!browsing && (
+        <a href="/" className="inline-block mt-5 underline">
+          Explore the separate sample workspace
+        </a>
+      )}
     </main>
   );
 }
@@ -293,6 +300,25 @@ function Workspace({
     if (error) setError("Could not save setup. Try again.");
     else if (account) setAccount({ ...account, profile });
   }
+  if (account && library)
+    return (
+      <>
+        {error && <p role="alert">{error}</p>}
+        <Library
+          key={incoming?.draft?.id ?? incoming?.id}
+          back={() => {
+            receive(undefined);
+            setLibrary(false);
+          }}
+          incoming={incoming}
+          token={token}
+          owner={account.id}
+          email={account.email}
+          syncStatus={syncStatus}
+          signOut={leave}
+        />
+      </>
+    );
   return (
     <>
       {error && <p role="alert">{error}</p>}
@@ -301,21 +327,8 @@ function Workspace({
         <>
           <p className="break-all">{account.email}</p>
           <small>{syncStatus}</small>
-          {!library && (
-            <Button onClick={() => setLibrary(true)}>Open library</Button>
-          )}
-          {library ? (
-            <Library
-              key={incoming?.draft?.id ?? incoming?.id}
-              back={() => {
-                receive(undefined);
-                setLibrary(false);
-              }}
-              incoming={incoming}
-              token={token}
-              owner={account.id}
-            />
-          ) : account.profile ? (
+          <Button onClick={() => setLibrary(true)}>Open library</Button>
+          {account.profile ? (
             <>
               <h1>Get started</h1>
               <p>

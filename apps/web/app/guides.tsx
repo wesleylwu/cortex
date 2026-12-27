@@ -1,7 +1,7 @@
 import { Ellipsis, Star } from "lucide-react";
 import type { Guide } from "./samples";
 
-function Progress({ progress }: { progress: number }) {
+export function Progress({ progress }: { progress: number }) {
   return (
     <div className="meter">
       <progress aria-label="Reading progress" value={progress} max={100} />
