@@ -47,3 +47,46 @@ Use a slide-out navigation drawer, full-width cards, stacked fields, touch-frien
 ## Motion
 
 Keep most transitions between 150 and 250 ms. Give buttons subtle lift and press feedback, raise cards slightly on hover, slide the sidebar, fade and scale dialogs, and keep page transitions small. Use skeletons while content loads, progress feedback while processing files and a checkmark for completed actions. Respect reduced motion and keep status understandable without animation.
+
+## Navigation and search
+
+| Destination | Path |
+| --- | --- |
+| Sample workspace | `/` |
+| Sign-in | `/account` |
+| Home | `/home` |
+| Library | `/library` |
+| Courses | `/courses` |
+| Course | `/courses/[id]` |
+| Guide creation | `/create` |
+| Reader | `/guides/[id]` |
+
+Support Back, Forward, reloads and bookmarks as described in the [navigation decision](../adr/0007-workspace-navigation.md). Offer a preferred name during onboarding and in Account settings. Use it for greetings and initials. Fall back to “Welcome back” without a name.
+
+Open a command palette from global search or ⌘/Ctrl K. Include recent guides, matching courses and guides, highlighted matches, quick actions and keyboard navigation. Keep local Library search and filters available separately.
+
+## Visual system
+
+Use Geist throughout. Set page titles at 32 px bold, section headings at 22 px semibold, card titles at 17 px semibold and field labels at 14 px semibold. Use regular weight for 15 px body text, 13 px supporting text and 17 px reader content.
+
+Use an 8 px spacing scale. Leave 8 px between labels and fields, 24 px between form groups and 32–40 px between major sections. Give inputs and primary buttons at least 44 px of height. Use 10–12 px button radii and 16 px card radii.
+
+| Light theme role | Starting color |
+| --- | --- |
+| Primary and hover | `#E85D5D` and `#CF4646` |
+| Selected navigation | `#FFF0F0` |
+| Background and secondary surface | `#FFFFFF` and `#F8F9FB` |
+| Main and secondary text | `#202124` and `#667085` |
+| Borders | `#E8EAED` |
+
+Adjust foregrounds and fills for accessible contrast. Reserve stronger reds for important actions. Give dark mode charcoal surfaces, softer borders, muted pastel accents and independently checked contrast. Remember the theme preference.
+
+Use Lucide outline icons and custom pastel illustrations for onboarding, empty states and successful creation. Avoid decorative emoji. Build shared buttons, fields, selects, dialogs, cards, menus, tabs, tooltips, notifications, skeletons and empty states with the existing Tailwind, Radix and shadcn-style components.
+
+## Drafts and background work
+
+Offer Resume draft on return. Show “Saved locally” only after a successful save. Identify each PDF requiring reconnection. Warn before losing unsaved Canvas edits. Never silently discard drafts or bypass review and consent.
+
+Let students use the workspace during generation. Show compact progress and meaningful stages when percentages are unavailable. Open the completed guide automatically only while the student is still on its waiting screen. Elsewhere, preserve their current screen and announce completion with the title, Open guide and Dismiss.
+
+Use skeletons for initial loading, inline progress during file processing and clear retry actions on failure. Never invent progress percentages.

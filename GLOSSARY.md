@@ -32,6 +32,10 @@ _Avoid_: Source link
 A structured synthesis of selected course materials for review, with **citations** to the original materials.
 _Avoid_: Summary, report
 
+**Guide draft**:
+A student’s unfinished **selection**, settings and **study instructions** for a **study guide** they have yet to create.
+_Avoid_: Guide version, original guide
+
 **Guide template**:
 A starting set of choices for the structure, level of detail, and content of a **study guide**. Students can adjust these choices before generation.
 _Avoid_: Guide type
