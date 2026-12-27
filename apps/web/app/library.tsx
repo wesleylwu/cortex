@@ -204,12 +204,26 @@ export function Library({
     }
   }
   const empty = { query: "", course: "", term: "", from: "", to: "" };
-  const [local, filter] = useState(empty);
+  const scope = section + "/" + (courseId || view || "");
+  const [savedFilters, setFilters] = useState({ scope, values: empty });
+  const local = savedFilters.scope === scope ? savedFilters.values : empty;
+  function filter(values: typeof empty) {
+    setFilters({ scope, values });
+  }
+  function changeFilter(key: "course" | "term", value: string) {
+    if (key === "course" && !trash) {
+      const next = byId.get(value);
+      if (!next && courseId) return navigate("Library");
+      if (next && (courseId || !!next.archived !== (tab === "Archived")))
+        return chooseCourse(next);
+    }
+    filter({ ...local, [key]: value });
+  }
   const filters = { ...local, course: courseId || local.course };
   useEffect(() => {
     if (!snapshot) return;
     if (filters.term && !snapshot.courses.some((c) => c.term === filters.term))
-      filter((current) => ({ ...current, term: "" }));
+      filter({ ...local, term: "" });
   }, [snapshot, filters.term]);
   const [sort, order] = useState("Newest");
   const [grid, toggleGrid] = useState(false);
@@ -264,7 +278,6 @@ export function Library({
     closeOnPhone();
     switch (destination) {
       case "Keyboard shortcuts":
-        if (creating || guide) visit("/library");
         requestAnimationFrame(() => help.current?.showModal());
         break;
       case "Create study guide":
@@ -303,7 +316,7 @@ export function Library({
           e.preventDefault();
           closeOnPhone();
           showPalette(true);
-        } else if (!creating && !guide && key === "/") {
+        } else if (key === "/") {
           e.preventDefault();
           help.current?.showModal();
         }
@@ -311,7 +324,10 @@ export function Library({
       }
       if (creating || guide) return;
       if (key === "escape" && e.target === search.current) {
-        filter((current) => ({ ...current, query: "" }));
+        setFilters((current) => ({
+          ...current,
+          values: { ...current.values, query: "" },
+        }));
         search.current?.blur();
         return;
       }
@@ -331,22 +347,23 @@ export function Library({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [creating, guide, snapshot, filters.course]);
+  }, [creating, guide, snapshot, filters.course, scope]);
 
+  function openGuide(guide: SavedGuide) {
+    select(guide.id);
+    if (guide.trashed === undefined) void handleGuideAction(guide, "Open");
+  }
   const globalSearch = (
     <Palette
       open={palette}
       setOpen={showPalette}
       go={navigate}
       guides={(items ?? [])
-        .filter((g) => !g.trashed)
+        .filter((g) => g.trashed === undefined)
         .sort((a, b) => recent(b) - recent(a))
         .map((g) => ({
           label: g.title,
-          run: () => {
-            select(g.id);
-            void handleGuideAction(g, "Open");
-          },
+          run: () => openGuide(g),
         }))}
       courses={ranked.map((c) => ({
         label: courseLabel(c),
@@ -356,6 +373,22 @@ export function Library({
   );
   const notices = (
     <>
+      <dialog
+        className="m-auto rounded-2xl p-6 max-w-sm bg-[var(--paper)] text-inherit open:grid gap-4 backdrop:bg-black/40"
+        ref={help}
+        aria-labelledby="shortcut-title"
+      >
+        <h2 id="shortcut-title">Keyboard shortcuts</h2>
+        <p>⌘ or Ctrl + K opens search. Type a command and press Enter.</p>
+        <p>{commands.join(" · ")}</p>
+        <p>
+          ⌘ or Ctrl + / opens shortcuts. [ toggles the sidebar. N creates a
+          guide. Escape dismisses shortcuts or clears search.
+        </p>
+        <button className="link" onClick={() => help.current?.close()}>
+          Close
+        </button>
+      </dialog>
       {error && <p role="alert">{error}</p>}
       <Notice {...generation.notice} />
       {generation.error && <p role="alert">{generation.error}</p>}
@@ -561,22 +594,6 @@ export function Library({
               </button>
             </section>
           )}
-          <dialog
-            className="m-auto rounded-2xl p-6 max-w-sm bg-[var(--paper)] text-inherit open:grid gap-4 backdrop:bg-black/40"
-            ref={help}
-            aria-labelledby="shortcut-title"
-          >
-            <h2 id="shortcut-title">Keyboard shortcuts</h2>
-            <p>⌘ or Ctrl + K opens search. Type a command and press Enter.</p>
-            <p>{commands.join(" · ")}</p>
-            <p>
-              ⌘ or Ctrl + / opens shortcuts. [ toggles the sidebar. N creates a
-              guide. Escape dismisses shortcuts or clears search.
-            </p>
-            <button className="link" onClick={() => help.current?.close()}>
-              Close
-            </button>
-          </dialog>
           {directory ? (
             <Courses owner={owner} courses={ranked} choose={chooseCourse} />
           ) : section === "guides" || (courseId && !course) ? (
@@ -634,16 +651,7 @@ export function Library({
                         <select
                           aria-label={key === "course" ? "Course" : "Term"}
                           value={filters[key]}
-                          onChange={(e) =>
-                            key === "course" && courseId
-                              ? visit(
-                                  e.target.value
-                                    ? "/courses/" +
-                                        encodeURIComponent(e.target.value)
-                                    : "/library",
-                                )
-                              : filter({ ...local, [key]: e.target.value })
-                          }
+                          onChange={(e) => changeFilter(key, e.target.value)}
                         >
                           <option value="">All {key}s</option>
                           {key === "course"
@@ -722,10 +730,7 @@ export function Library({
                       <h3>
                         <button
                           className="text-left"
-                          onClick={() => {
-                            select(g.id);
-                            if (!trash) void handleGuideAction(g, "Open");
-                          }}
+                          onClick={() => openGuide(g)}
                         >
                           {g.title}
                         </button>
