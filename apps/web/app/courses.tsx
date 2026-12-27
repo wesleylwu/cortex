@@ -1,3 +1,4 @@
+import { Button } from "./button";
 import { useState } from "react";
 import { defaultColor, openLibrary, type Course } from "./library-store";
 
@@ -111,7 +112,7 @@ export function Courses({
               onChange={(e) => edit({ ...editing, color: e.target.value })}
             />
           </label>
-          <button className="link">Save course</button>
+          <Button type="submit">Save course</Button>
           {courses.some((c) => c.id === editing.id) && (
             <button
               type="button"

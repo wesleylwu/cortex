@@ -8,19 +8,26 @@ type Action = {
   title: string;
   submit: string;
 } & ({ field: string; initial?: string } | { warning: string });
-type Ask = (action: Action) => Promise<string | null>;
+type Ask = (action: Action) => Promise<string | boolean>;
 const Actions = createContext<Ask | null>(null);
 
 export function useActionDialog() {
   const ask = useContext(Actions);
   if (!ask) throw new Error("Missing ActionDialogs");
-  return ask;
+  return {
+    confirmAction: async (action: Action & { warning: string }) =>
+      (await ask(action)) === true,
+    requestText: async (action: Action & { field: string }) => {
+      const result = await ask(action);
+      return typeof result === "string" ? result : null;
+    },
+  };
 }
 
 export function ActionDialogs({ children }: { children: React.ReactNode }) {
   const [request, setRequest] = useState<{
     action: Action;
-    resolve: (value: string | null) => void;
+    resolve: (value: string | boolean) => void;
     trigger: Element | null;
   }>();
   const ask: Ask = (action) =>
@@ -28,7 +35,7 @@ export function ActionDialogs({ children }: { children: React.ReactNode }) {
       setRequest({ action, resolve, trigger: document.activeElement });
     });
 
-  function finish(value: string | null) {
+  function finish(value: string | boolean) {
     request?.resolve(value);
     setRequest(undefined);
   }
@@ -37,7 +44,7 @@ export function ActionDialogs({ children }: { children: React.ReactNode }) {
     <Actions.Provider value={ask}>
       {children}
       {request && (
-        <Dialog.Root open onOpenChange={() => finish(null)}>
+        <Dialog.Root open onOpenChange={() => finish(false)}>
           <Dialog.Portal>
             <Dialog.Overlay className="overlay" />
             <Dialog.Content
@@ -57,7 +64,7 @@ export function ActionDialogs({ children }: { children: React.ReactNode }) {
                 onSubmit={(event) => {
                   event.preventDefault();
                   const value = new FormData(event.currentTarget).get("value");
-                  finish(value === null ? "confirmed" : String(value).trim());
+                  finish(value === null ? true : String(value).trim());
                 }}
               >
                 {"field" in request.action ? (
@@ -79,7 +86,7 @@ export function ActionDialogs({ children }: { children: React.ReactNode }) {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => finish(null)}
+                    onClick={() => finish(false)}
                   >
                     Cancel
                   </Button>

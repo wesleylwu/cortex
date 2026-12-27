@@ -2,7 +2,6 @@ import {
   Archive,
   BookOpen,
   Clock,
-  CircleCheck,
   House,
   Keyboard,
   LibraryBig,
@@ -19,7 +18,8 @@ import {
 import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 import { Progress } from "./guides";
-import { EmptyFolder, GuideSkeleton } from "./status";
+import { ViewTabs } from "./controls";
+import { EmptyFolder, GuideSkeleton, Notice } from "./status";
 import { retentionDays, type Preset, type Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
@@ -63,7 +63,7 @@ export function Library({
   owner: string;
   token: string;
 }) {
-  const ask = useActionDialog();
+  const { confirmAction, requestText } = useActionDialog();
   const [canvas, setCanvas] = useState(incoming?.draft);
   const [creating, create] = useState(!!canvas);
   const [snapshot, setItems] = useState<{
@@ -147,7 +147,7 @@ export function Library({
   ) {
     if (
       action === "Delete permanently" &&
-      !(await ask({
+      !(await confirmAction({
         title: "Delete guide?",
         warning: "Permanently delete " + g.title + " and all versions?",
         submit: "Delete permanently",
@@ -157,7 +157,7 @@ export function Library({
     setError("");
     try {
       if (action === "Rename") {
-        const title = await ask({
+        const title = await requestText({
           title: "Rename guide",
           field: "Guide title",
           initial: g.title,
@@ -304,14 +304,7 @@ export function Library({
   const notices = (
     <>
       {error && <p role="alert">{error}</p>}
-      {generation.message && (
-        <p role="status" className="flex items-center gap-2">
-          {generation.message.startsWith("Guide ready") && (
-            <CircleCheck aria-hidden />
-          )}
-          {generation.message}
-        </p>
-      )}
+      <Notice {...generation.notice} />
       {generation.error && <p role="alert">{generation.error}</p>}
       {generation.pending && (
         <button onClick={generation.cancel}>Cancel generation</button>
@@ -579,13 +572,11 @@ export function Library({
                   Clear filters
                 </button>
               </div>
-              <div className="tabs flex-wrap">
-                <button aria-pressed={!grid} onClick={() => toggleGrid(false)}>
-                  List
-                </button>
-                <button aria-pressed={grid} onClick={() => toggleGrid(true)}>
-                  Grid
-                </button>
+              <ViewTabs
+                options={["List", "Grid"]}
+                value={grid ? "Grid" : "List"}
+                change={(v) => toggleGrid(v === "Grid")}
+              >
                 <select
                   aria-label="Sort by"
                   className="ml-auto"
@@ -596,7 +587,7 @@ export function Library({
                   <option>Oldest</option>
                   <option>Title</option>
                 </select>
-              </div>
+              </ViewTabs>
             </>
           )}
           <div className={cards ? "cards" : "rows guide-list"}>

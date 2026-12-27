@@ -193,12 +193,12 @@ function Workspace({
     };
   }, [account, token]);
   const [error, setError] = useState("");
-  const ask = useActionDialog();
+  const { confirmAction } = useActionDialog();
   async function leave() {
     const synced = await connection.current?.flush().catch(() => false);
     if (
       (synced === false || (account && privateDraftKeys(account.id).length)) &&
-      !(await ask({
+      !(await confirmAction({
         title: "Sign out?",
         warning:
           "Signing out discards offline outlines, local drafts, pending job recovery data and any unsynced changes on this device.",

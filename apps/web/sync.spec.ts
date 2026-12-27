@@ -26,7 +26,7 @@ test("library requests enforce the authenticated pilot on reads and writes", asy
   }
 });
 
-import { seed } from "./library-fixture";
+import { seed, fillGuideTitle } from "./library-fixture";
 import type { Page } from "@playwright/test";
 async function login(page: Page, name = "sync") {
   await page.goto("/account");
@@ -74,8 +74,7 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await other.context().setOffline(true);
     await other.getByText("Favorite", { exact: true }).first().click();
     await page.getByText("Rename").first().click();
-    await page.getByRole("dialog").getByLabel("Guide title").fill("New title");
-    await page.getByRole("dialog").getByLabel("Guide title").press("Enter");
+    await fillGuideTitle(page, "New title");
     await expect(page.getByText("New title")).toBeVisible();
     const remote = async () =>
       (
@@ -97,18 +96,10 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await expect(other.getByText("New title")).toBeVisible();
     await other.context().setOffline(true);
     await other.getByText("Rename").first().click();
-    await other
-      .getByRole("dialog")
-      .getByLabel("Guide title")
-      .fill("Offline title");
-    await other.getByRole("dialog").getByLabel("Guide title").press("Enter");
+    await fillGuideTitle(other, "Offline title");
     await expect(other.getByText("Offline title")).toBeVisible();
     await page.getByText("Rename").first().click();
-    await page
-      .getByRole("dialog")
-      .getByLabel("Guide title")
-      .fill("Online title");
-    await page.getByRole("dialog").getByLabel("Guide title").press("Enter");
+    await fillGuideTitle(page, "Online title");
     await expect
       .poll(remote)
       .toContainEqual(expect.objectContaining({ title: "Online title" }));

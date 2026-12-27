@@ -1,4 +1,4 @@
-import { installFixture, seed } from "./library-fixture";
+import { installFixture, seed, fillGuideTitle } from "./library-fixture";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
@@ -113,8 +113,7 @@ test("manage an independent copy and expire trash at 30 days", async ({
   await original.getByText("Duplicate").click();
   const copy = card("Forest ecology (copy)");
   await copy.getByText("Rename").click();
-  await page.getByRole("dialog").getByLabel("Guide title").fill("Field notes");
-  await page.getByRole("dialog").getByLabel("Guide title").press("Enter");
+  await fillGuideTitle(page, "Field notes");
   const notes = card("Field notes");
   await notes.getByText("Favorite").click();
   await notes.getByText("Pin", { exact: true }).click();
@@ -188,8 +187,7 @@ test("failed writes are visible and leave saved titles intact", async ({
     };
   });
   await page.getByText("Rename").first().click();
-  await page.getByRole("dialog").getByLabel("Guide title").fill("New title");
-  await page.getByRole("dialog").getByLabel("Guide title").press("Enter");
+  await fillGuideTitle(page, "New title");
   await expect(
     page.getByRole("alert").filter({ hasText: "Could not save" }),
   ).toBeVisible();

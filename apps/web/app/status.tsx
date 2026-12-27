@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { WifiOff } from "lucide-react";
+import { CircleCheck, WifiOff } from "lucide-react";
 
 function subscribe(update: () => void) {
   window.addEventListener("online", update);
@@ -52,5 +52,21 @@ export function GuideSkeleton() {
         <div className="skeleton w-1/2" />
       </div>
     </div>
+  );
+}
+
+export function Notice({
+  message,
+  success,
+}: {
+  message: string;
+  success: boolean;
+}) {
+  if (!message) return null;
+  return (
+    <p role="status" className="flex items-center gap-2">
+      {success && <CircleCheck aria-hidden />}
+      {message}
+    </p>
   );
 }

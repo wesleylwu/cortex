@@ -1,4 +1,5 @@
 "use client";
+import { ViewTabs } from "./controls";
 import { EmptyFolder, OfflineNotice } from "./status";
 import {
   Navigation,
@@ -83,6 +84,7 @@ export default function Home() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (document.querySelector('[role="menu"]')) return;
       if (modal || preview || e.isComposing || e.altKey) return;
       const k = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {
@@ -267,19 +269,14 @@ export default function Home() {
                 </h2>
                 {home && !term && library("View all")}
               </div>
-              <div className="tabs">
-                {tabs.map((t) => (
-                  <button
-                    key={t}
-                    aria-pressed={tab === t}
-                    onClick={() => {
-                      setTab(t);
-                      setDestination(section);
-                    }}
-                  >
-                    {t}
-                  </button>
-                ))}
+              <ViewTabs
+                options={tabs}
+                value={tab}
+                change={(t) => {
+                  setTab(t);
+                  setDestination(section);
+                }}
+              >
                 <button
                   className="ml-auto"
                   aria-expanded={filters}
@@ -288,7 +285,7 @@ export default function Home() {
                   <ListFilter />
                   {course || "Filter"}
                 </button>
-              </div>
+              </ViewTabs>
               {filters && (
                 <select
                   aria-label="Filter by course"

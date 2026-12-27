@@ -322,7 +322,7 @@ nav {
 }
 nav button {
   padding: 11px 14px;
-  gap: 13px;
+  gap: 16px;
   font-weight: 550;
   border-radius: 11px;
 }
@@ -480,13 +480,10 @@ nav i {
     padding: 20px 4%;
   }
   .heading {
-    margin-top: 22px;
-  }
-  h2 {
-    font-size: 19px;
+    margin-top: 24px;
   }
   .tabs {
-    gap: 13px;
+    gap: 16px;
     font-size: 13px;
     flex-wrap: wrap;
   }
@@ -852,4 +849,30 @@ article header button:enabled:hover {
       opacity: 0.25;
     }
   }
+}
+
+.action-menu {
+  min-width: 192px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px #10102026;
+}
+.action-menu [role="menuitem"] {
+  padding: 12px;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.action-menu [data-highlighted] {
+  color: var(--accent);
+  background: var(--active);
+}
+.hint {
+  max-width: min(280px, 90vw);
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 8px 12px;
+  color: var(--paper);
+  background: var(--ink);
 }

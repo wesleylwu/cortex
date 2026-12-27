@@ -185,7 +185,7 @@ function Editor({
   storageKey,
   course,
 }: Props & { storageKey: string; course?: Course }) {
-  const ask = useActionDialog();
+  const { requestText } = useActionDialog();
   const [draft, set] = useState(() => canvas?.draft ?? load(storageKey));
   const [error, fail] = useState("");
   const [busy, run] = useState(false);
@@ -454,7 +454,7 @@ function Editor({
       <Button
         variant="secondary"
         onClick={async () => {
-          const id = await ask({
+          const id = await requestText({
             title: "Save template",
             field: "Template name",
             submit: "Save",
@@ -665,7 +665,10 @@ export function useGeneration(
     JSON.parse(localStorage.getItem(key) ?? "null"),
   );
   const [usage, setUsage] = useState<Usage>();
-  const [message, notify] = useState("");
+  const [notice, setNotice] = useState({ message: "", success: false });
+  function notify(message: string, success = false) {
+    setNotice({ message, success });
+  }
   const [error, fail] = useState("");
   const [cancel, setCancel] = useState(false);
   const headers = { Authorization: "Bearer " + token };
@@ -778,7 +781,7 @@ export function useGeneration(
           await storeGuide(owner, job, sections, true);
           if (stopped) return;
           clear(job);
-          notify("Guide ready · " + job.draft.title);
+          notify("Guide ready · " + job.draft.title, true);
           open(job.id);
           return;
         }
@@ -832,7 +835,7 @@ export function useGeneration(
   return {
     pending: !!pending,
     submit,
-    message,
+    notice,
     error,
     cancel: () => setCancel(true),
     blocked: !!limitMessage,
