@@ -1,4 +1,9 @@
-import { installFixture, seed, fillGuideTitle } from "./library-fixture";
+import {
+  guideAction,
+  installFixture,
+  seed,
+  fillGuideTitle,
+} from "./library-fixture";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
@@ -81,6 +86,7 @@ test("search content and combine filters across views", async ({ page }) => {
   await search.fill("biodiversity");
   await expect(page.getByText("Forest ecology")).toBeVisible();
   await expect(page.getByText("Dynamics")).toHaveCount(0);
+  await page.getByText("Filter", { exact: true }).click();
   await page.getByLabel("Course", { exact: true }).selectOption("BIO");
   await page.getByLabel("Term", { exact: true }).selectOption("Fall");
   await expect(page.getByText("Forest ecology")).toBeVisible();
@@ -106,35 +112,31 @@ test("manage an independent copy and expire trash at 30 days", async ({
       .locator("article:has(h3):not(:has(article))")
       .filter({ has: page.getByRole("heading", { name, exact: true }) });
   const original = card("Forest ecology");
-  await expect(original.getByText("Duplicate")).toBeVisible();
-  await original.getByText("Duplicate").click();
+  await guideAction(page, "Duplicate", original);
   const copy = card("Forest ecology (copy)");
-  await copy.getByText("Rename").click();
+  await guideAction(page, "Rename", copy);
   await fillGuideTitle(page, "Field notes");
   const notes = card("Field notes");
-  await notes.getByText("Favorite").click();
-  await notes.getByText("Pin", { exact: true }).click();
-  await expect(notes.getByText("Pin", { exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await notes.getByLabel(/^Favorite /).click();
+  await guideAction(page, "Pin", notes);
+  await expect(notes).toContainText("Pinned");
   await page.reload();
   await expect(page.getByRole("heading", { level: 3 }).first()).toHaveText(
     "Field notes",
   );
   await page.getByText("Favorites", { exact: true }).click();
   await expect(original).toHaveCount(0);
-  await notes.getByText("Move to trash").click();
+  await guideAction(page, "Move to trash", notes);
   await page.getByText("Trash", { exact: true }).click();
   await expect(notes).toBeVisible();
   await page.clock.setFixedTime(new Date("2026-12-31T11:59Z"));
-  await notes.getByText("Restore").click();
+  await guideAction(page, "Restore", notes);
   await page.getByRole("button", { name: "Library", exact: true }).click();
   await expect(original).toBeVisible();
-  await notes.getByText("Move to trash").click();
-  await original.getByText("Move to trash").click();
+  await guideAction(page, "Move to trash", notes);
+  await guideAction(page, "Move to trash", original);
   await page.getByText("Trash", { exact: true }).click();
-  await notes.getByText("Delete permanently").click();
+  await guideAction(page, "Delete permanently", notes);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete permanently" })
@@ -182,7 +184,7 @@ test("failed writes are visible and leave saved titles intact", async ({
       throw new DOMException("Full", "QuotaExceededError");
     };
   });
-  await page.getByText("Rename").first().click();
+  await guideAction(page, "Rename");
   await fillGuideTitle(page, "New title");
   await expect(
     page.getByRole("alert").filter({ hasText: "Could not save" }),
@@ -207,11 +209,14 @@ test("resume moved work after restart and find archived courses", async ({
     .getByRole("region", { name: "Study guides" })
     .getByRole("article")
     .filter({ hasText: "Forest ecology" });
-  await card.getByLabel("Move guide").selectOption({ label: "BIO · Spring" });
+  await guideAction(page, "Move", card);
+  await page.getByLabel("Move guide").selectOption({ label: "BIO · Spring" });
+  await click("Move");
   await expect(card).toContainText("Spring");
-  await click("Edit BIO · Spring");
+  await click("Course actions for BIO · Spring");
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await page.getByLabel("Course name").fill("Trees");
-  await page.getByLabel("Course color").fill("#123456");
+  await expect(page.getByLabel("Course color")).toHaveCount(0);
   await click("Save course");
   await expect(
     page.getByRole("button", { name: "Trees · Spring", exact: true }),
@@ -224,27 +229,28 @@ test("resume moved work after restart and find archived courses", async ({
       .getByRole("article")
       .first(),
   ).toContainText("Forest ecology");
-  await expect(card).toContainText("42%");
-  await expect(card).toContainText("2 cited sources");
-  await expect(card).toContainText("Last opened");
-  await click("In progress");
-  await expect(card).toBeVisible();
-  await click("Favorites");
-  await expect(card).toHaveCount(0);
-  await click("Recent");
-  await expect(card).toBeVisible();
+  const recent = card.first();
+  await expect(recent).toContainText("42%");
+  await expect(recent).toContainText("2 cited sources");
+  await expect(recent).toContainText("Last opened");
+  const list = page.locator(".guide-list").getByText("Forest ecology");
+  for (const name of ["In progress", "Favorites", "Recent"]) {
+    await page.getByRole("button", { name, exact: true }).last().click();
+    await expect(list).toHaveCount(name === "Favorites" ? 0 : 1);
+  }
   await click("Trees · Spring");
   await expect(
     page.getByRole("region", { name: "Study guides" }).getByRole("article"),
   ).toHaveCount(1);
+  await page.getByText("Filter", { exact: true }).click();
   await page.getByLabel("Term", { exact: true }).selectOption("Spring");
-  await click("Edit Trees · Spring");
+  await click("Course actions for Trees · Spring");
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await page.getByLabel("Academic term").fill("Summer");
   await click("Save course");
   await expect(card).toContainText("Summer");
-  await click("Edit Trees · Summer");
-  await expect(page.getByLabel("Course color")).toHaveValue("#123456");
-  await click("Archive course");
+  await click("Course actions for Trees · Summer");
+  await page.getByRole("menuitem", { name: "Archive course" }).click();
   await expect(
     page.getByRole("button", { name: "Archived", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -287,6 +293,7 @@ test("Canvas imports match by origin, course ID and term independently of manual
     }
   }, pilots.ada);
   await page.reload();
+  await page.getByText("Filter", { exact: true }).click();
   await expect(
     page.getByLabel("Course", { exact: true }).locator("option"),
   ).toHaveCount(7);

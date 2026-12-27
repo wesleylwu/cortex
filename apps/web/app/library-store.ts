@@ -53,6 +53,18 @@ export type Course = {
 };
 export const defaultColor = "#7664ba";
 
+export function courseColor(index: number) {
+  const colors = [
+    defaultColor,
+    "#198467",
+    "#b37215",
+    "#427ab8",
+    "#b4547a",
+    "#35858b",
+  ];
+  return colors[index % colors.length];
+}
+
 async function assignCourse(
   courses: Dexie.Table<Course, string>,
   guide: SavedGuide,
@@ -72,7 +84,7 @@ async function assignCourse(
         id: crypto.randomUUID(),
         name: guide.course,
         term: guide.term,
-        color: defaultColor,
+        color: courseColor(await courses.count()),
         canvas: { origin: url.origin, courseId },
       })
     );
@@ -90,7 +102,7 @@ async function assignCourse(
     id: crypto.randomUUID(),
     name: guide.course,
     term: guide.term,
-    color: defaultColor,
+    color: courseColor(await courses.count()),
   });
 }
 

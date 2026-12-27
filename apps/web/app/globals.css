@@ -547,34 +547,74 @@ nav i {
 .saved-guide {
   --pastel: color-mix(in srgb, var(--bar) 16%, white);
 }
-.guide-tools {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
-  align-items: center;
-}
-.guide-tools label {
+
+.filters summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 100%;
+  cursor: pointer;
+  padding: 10px 16px;
+  width: fit-content;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font-weight: 600;
 }
-.guide-tools select {
-  min-width: 0;
-  max-width: 12rem;
-  padding-block: 5px;
-}
-.guide-tools svg {
-  width: 15px;
-  height: 15px;
-}
-.guide-tools button[aria-pressed="true"] svg {
-  fill: currentColor;
-}
-.guide-tools button[aria-pressed="true"] {
+.filters[open] summary {
+  background: var(--active);
   color: var(--accent);
+}
+.library-filters {
+  margin-top: 16px;
+}
+.undo {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--paper);
+  padding: 16px 24px;
+  box-shadow: 0 6px 24px #0002;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.course-card > button {
+  display: grid;
+}
+.course-card header button,
+.actions button,
+.personal aside button[aria-haspopup] {
+  min-width: 40px;
+  min-height: 40px;
+  justify-content: center;
+}
+.guide-list .actions {
+  color: var(--muted);
+}
+.guide-list .guide-body {
+  position: relative;
+}
+.guide-list .actions {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.guide-list h3 {
+  padding-right: 84px;
+}
+@media (max-width: 760px) {
+  .library-filters label {
+    width: 100%;
+  }
+  .actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 .guide-list:empty {
   display: none;
@@ -604,7 +644,7 @@ nav i {
 @media (min-width: 1001px) {
   .guide-list article {
     display: grid;
-    grid-template-columns: 2fr 1.3fr 1fr 1fr;
+    grid-template-columns: 2fr 1.3fr 1fr 1fr auto;
     gap: 16px;
     align-items: center;
   }
@@ -618,12 +658,11 @@ nav i {
     grid-area: 1 / 1;
     font-size: 15px;
   }
-  .guide-list .guide-tools {
-    grid-column: 1 / -1;
-    margin: 0;
+  .guide-list .actions {
+    position: static;
+  }
+  .guide-list h3 {
     padding: 0;
-    border: none;
-    gap: 20px;
   }
   .guide-list .meter {
     margin: 0;

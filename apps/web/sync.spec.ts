@@ -26,7 +26,7 @@ test("library requests enforce the authenticated pilot on reads and writes", asy
   }
 });
 
-import { seed, fillGuideTitle } from "./library-fixture";
+import { guideAction, seed, fillGuideTitle } from "./library-fixture";
 import type { Page } from "@playwright/test";
 async function login(page: Page, name = "sync") {
   await page.goto("/library");
@@ -72,8 +72,11 @@ test("a second profile merges offline edits and cannot restore a permanently del
     ).toBeVisible();
     await other.getByText("Back to library").click();
     await other.context().setOffline(true);
-    await other.getByText("Favorite", { exact: true }).first().click();
-    await page.getByText("Rename").first().click();
+    await other
+      .getByLabel(/^Favorite /)
+      .first()
+      .click();
+    await guideAction(page, "Rename");
     await fillGuideTitle(page, "New title");
     await expect(page.getByText("New title")).toBeVisible();
     const remote = async () =>
@@ -95,10 +98,10 @@ test("a second profile merges offline edits and cannot restore a permanently del
       );
     await expect(other.getByText("New title")).toBeVisible();
     await other.context().setOffline(true);
-    await other.getByText("Rename").first().click();
+    await guideAction(other, "Rename");
     await fillGuideTitle(other, "Offline title");
     await expect(other.getByText("Offline title")).toBeVisible();
-    await page.getByText("Rename").first().click();
+    await guideAction(page, "Rename");
     await fillGuideTitle(page, "Online title");
     await expect
       .poll(remote)
@@ -110,21 +113,21 @@ test("a second profile merges offline edits and cannot restore a permanently del
     );
     await other.getByText("Back to library").click();
     await other.context().setOffline(true);
-    await page.getByText("Move to trash").first().click();
+    await guideAction(page, "Move to trash");
     await page.getByText("Trash", { exact: true }).click();
     await expect
       .poll(remote)
       .toContainEqual(expect.objectContaining({ trashed: expect.any(Number) }));
-    await page.getByText("Restore").click();
+    await guideAction(page, "Restore");
     await expect
       .poll(async () =>
         (await remote()).some((g: { trashed?: number }) => g.trashed),
       )
       .toBe(false);
     await page.getByRole("button", { name: "Library", exact: true }).click();
-    await page.getByText("Move to trash").first().click();
+    await guideAction(page, "Move to trash");
     await page.getByText("Trash", { exact: true }).click();
-    await page.getByText("Delete permanently").click();
+    await guideAction(page, "Delete permanently");
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Delete permanently" })
@@ -213,9 +216,9 @@ test("deleting before the first upload is acknowledged survives reconnect", asyn
   });
   await seed(page, pilots.retry);
   await expect.poll(() => lost).toBe(true);
-  await page.getByText("Move to trash").first().click();
+  await guideAction(page, "Move to trash");
   await page.getByText("Trash", { exact: true }).click();
-  await page.getByText("Delete permanently").click();
+  await guideAction(page, "Delete permanently");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete permanently" })
@@ -242,7 +245,7 @@ test("offline outlines and their copies stay on this device during successful sy
   await page.getByLabel("Paste notes").fill("A private canopy survey.");
   await page.getByText("Save offline outline").click();
   await page.getByText("Back to library").click();
-  await page.getByText("Duplicate", { exact: true }).click();
+  await guideAction(page, "Duplicate");
   await expect(
     page.getByText("Study guide (copy)", { exact: true }),
   ).toBeVisible();

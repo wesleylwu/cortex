@@ -68,3 +68,28 @@ export function GuideItem({ guide, toggle, open, card }: Props) {
     </li>
   );
 }
+
+export const guideTabs = ["Recent", "In progress", "Favorites"];
+export function ContinueStudying<T extends { progress: number }>({
+  guides,
+  render,
+  link,
+}: {
+  guides: T[];
+  render: (guide: T) => React.ReactNode;
+  link: React.ReactNode;
+}) {
+  const active = guides
+    .filter((g) => g.progress > 0 && g.progress < 100)
+    .slice(0, 3);
+  if (!active.length) return null;
+  return (
+    <>
+      <div className="heading">
+        <h2>Continue studying</h2>
+        {link}
+      </div>
+      <div className="cards">{active.map(render)}</div>
+    </>
+  );
+}
