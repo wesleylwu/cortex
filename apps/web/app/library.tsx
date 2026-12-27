@@ -15,9 +15,11 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
+import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 import { Progress } from "./guides";
-import { EmptyFolder } from "./status";
+import { ViewTabs } from "./controls";
+import { EmptyFolder, GuideSkeleton, Notice } from "./status";
 import { retentionDays, type Preset, type Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
@@ -61,6 +63,7 @@ export function Library({
   owner: string;
   token: string;
 }) {
+  const { confirmAction, requestText } = useActionDialog();
   const [canvas, setCanvas] = useState(incoming?.draft);
   const [creating, create] = useState(!!canvas);
   const [snapshot, setItems] = useState<{
@@ -144,13 +147,22 @@ export function Library({
   ) {
     if (
       action === "Delete permanently" &&
-      !window.confirm("Permanently delete " + g.title + " and all versions?")
+      !(await confirmAction({
+        title: "Delete guide?",
+        warning: "Permanently delete " + g.title + " and all versions?",
+        submit: "Delete permanently",
+      }))
     )
       return;
     setError("");
     try {
       if (action === "Rename") {
-        const title = window.prompt("Guide title", g.title)?.trim();
+        const title = await requestText({
+          title: "Rename guide",
+          field: "Guide title",
+          initial: g.title,
+          submit: "Save",
+        });
         if (title) await applyGuideAction(owner, g.id, { title });
       } else await applyGuideAction(owner, g.id, action);
     } catch {
@@ -247,6 +259,7 @@ export function Library({
   useEffect(() => {
     if (creating || guide || !snapshot) return;
     function onKey(e: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"]')) return;
       if (e.isComposing || e.altKey || e.repeat || help.current?.open) return;
       const key = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {
@@ -291,7 +304,7 @@ export function Library({
   const notices = (
     <>
       {error && <p role="alert">{error}</p>}
-      {generation.message && <p role="status">{generation.message}</p>}
+      <Notice {...generation.notice} />
       {generation.error && <p role="alert">{generation.error}</p>}
       {generation.pending && (
         <button onClick={generation.cancel}>Cancel generation</button>
@@ -559,13 +572,11 @@ export function Library({
                   Clear filters
                 </button>
               </div>
-              <div className="tabs flex-wrap">
-                <button aria-pressed={!grid} onClick={() => toggleGrid(false)}>
-                  List
-                </button>
-                <button aria-pressed={grid} onClick={() => toggleGrid(true)}>
-                  Grid
-                </button>
+              <ViewTabs
+                options={["List", "Grid"]}
+                value={grid ? "Grid" : "List"}
+                change={(v) => toggleGrid(v === "Grid")}
+              >
                 <select
                   aria-label="Sort by"
                   className="ml-auto"
@@ -576,7 +587,7 @@ export function Library({
                   <option>Oldest</option>
                   <option>Title</option>
                 </select>
-              </div>
+              </ViewTabs>
             </>
           )}
           <div className={cards ? "cards" : "rows guide-list"}>
@@ -695,7 +706,7 @@ export function Library({
               </p>
             </div>
           )}
-          {!error && !items && <p>Loading guides…</p>}
+          {!error && !items && <GuideSkeleton />}
         </div>
       </div>
     </section>

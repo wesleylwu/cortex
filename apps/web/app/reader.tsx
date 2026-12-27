@@ -208,7 +208,7 @@ function ReadingPane({
           role="region"
           aria-label="Guide text"
           tabIndex={0}
-          className="relative lg:flex-1 min-w-0 overflow-y-auto max-h-[65dvh] rounded-xl bg-[var(--tint)] text-base leading-7"
+          className="relative lg:flex-1 min-w-0 overflow-y-auto max-h-[65dvh] rounded-xl bg-[var(--tint)] text-[17px] leading-7"
         >
           {blocks.map((block, i) => {
             const [heading, ...lines] = block.split("\n");

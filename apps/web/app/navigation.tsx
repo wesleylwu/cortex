@@ -12,6 +12,7 @@ import {
   ChevronsUpDown,
 } from "lucide-react";
 import { courses } from "./samples";
+import { ActionMenu } from "./controls";
 import { Button } from "./button";
 
 const links = {
@@ -133,10 +134,17 @@ export function Navigation({
         Settings
       </button>
       <hr />
-      <button onClick={() => go("Sample account")}>
-        <span className="avatar">MC</span>Maya Chen
-        <ChevronsUpDown className="ml-auto" />
-      </button>
+      <ActionMenu
+        items={[
+          { label: "Sample account", select: () => go("Sample account") },
+          { label: "Settings", select: () => go("Settings") },
+        ]}
+      >
+        <button>
+          <span className="avatar">MC</span>Maya Chen
+          <ChevronsUpDown className="ml-auto" />
+        </button>
+      </ActionMenu>
     </nav>
   );
 }

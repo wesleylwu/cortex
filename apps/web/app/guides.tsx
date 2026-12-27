@@ -1,3 +1,4 @@
+import { IconAction } from "./controls";
 import { Ellipsis, Star } from "lucide-react";
 import type { Guide } from "./samples";
 
@@ -21,16 +22,16 @@ export function GuideItem({ guide, toggle, open, card }: Props) {
   const { course, title, sources, opened, progress, favorite } = guide;
   const actions = (
     <div className="actions">
-      <button
-        aria-label={"Favorite " + title}
+      <IconAction
+        label={"Favorite " + title}
         aria-pressed={favorite}
         onClick={toggle}
       >
         <Star />
-      </button>
-      <button aria-label={"Details for " + title} onClick={open}>
+      </IconAction>
+      <IconAction label={"Details for " + title} onClick={open}>
         <Ellipsis />
-      </button>
+      </IconAction>
     </div>
   );
   if (card)

@@ -1,4 +1,4 @@
-import { installFixture, seed } from "./library-fixture";
+import { installFixture, seed, fillGuideTitle } from "./library-fixture";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
@@ -112,8 +112,8 @@ test("manage an independent copy and expire trash at 30 days", async ({
   await expect(original.getByText("Duplicate")).toBeVisible();
   await original.getByText("Duplicate").click();
   const copy = card("Forest ecology (copy)");
-  page.once("dialog", (d) => d.accept("Field notes"));
   await copy.getByText("Rename").click();
+  await fillGuideTitle(page, "Field notes");
   const notes = card("Field notes");
   await notes.getByText("Favorite").click();
   await notes.getByText("Pin", { exact: true }).click();
@@ -138,8 +138,11 @@ test("manage an independent copy and expire trash at 30 days", async ({
   await notes.getByText("Move to trash").click();
   await original.getByText("Move to trash").click();
   await page.getByText("Trash", { exact: true }).click();
-  page.once("dialog", (d) => d.accept());
   await notes.getByText("Delete permanently").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete permanently" })
+    .click();
   await expect(notes).toHaveCount(0);
   await page.clock.setFixedTime(new Date("2027-01-30T11:59Z"));
   await page.getByText("Back to account").click();
@@ -152,8 +155,12 @@ test("switching pilots hides the previous library", async ({ page }) => {
   await enter(page);
   await seed(page);
   await page.getByText("Forest ecology").click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByText("Sign out").click();
+  const discard = page.getByRole("button", { name: "Discard and sign out" });
+  await expect(
+    discard.or(page.getByLabel("Email address", { exact: true })),
+  ).toBeVisible();
+  if (await discard.isVisible()) await discard.click();
   await page
     .getByLabel("Email address", { exact: true })
     .fill("ben@example.org");
@@ -179,8 +186,8 @@ test("failed writes are visible and leave saved titles intact", async ({
       throw new DOMException("Full", "QuotaExceededError");
     };
   });
-  page.once("dialog", (d) => d.accept("New title"));
   await page.getByText("Rename").first().click();
+  await fillGuideTitle(page, "New title");
   await expect(
     page.getByRole("alert").filter({ hasText: "Could not save" }),
   ).toBeVisible();

@@ -78,3 +78,9 @@ export async function seed(page: Page, owner = pilots.ada) {
   await page.reload();
   await page.getByText("Open library").click();
 }
+
+export async function fillGuideTitle(page: Page, title: string) {
+  const field = page.getByRole("dialog").getByLabel("Guide title");
+  await field.fill(title);
+  await field.press("Enter");
+}
