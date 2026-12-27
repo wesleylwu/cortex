@@ -83,3 +83,12 @@ export async function fillGuideTitle(page: Page, title: string) {
   await field.fill(title);
   await field.press("Enter");
 }
+
+export async function guideAction(
+  page: Page,
+  name: string,
+  scope = page.locator("article").first(),
+) {
+  await scope.getByRole("button", { name: /Guide actions/ }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}

@@ -1,4 +1,5 @@
 "use client";
+import { CourseCard } from "./courses";
 import { Palette } from "./palette";
 import { ViewTabs } from "./controls";
 import { EmptyFolder, OfflineNotice } from "./status";
@@ -13,9 +14,13 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ListFilter, Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { courses, samples, type Guide } from "./samples";
-import { GuideItem } from "./guides";
+import {
+  ContinueStudying,
+  inProgress,
+  guideTabs as tabs,
+  GuideItem,
+} from "./guides";
 
-const tabs = ["Recent", "In progress", "Favorites"];
 export default function Home() {
   const [guides, setGuides] = useState(samples);
   const [palette, showPalette] = useState(false);
@@ -44,7 +49,7 @@ export default function Home() {
   const results = guides.filter(
     (g) =>
       (!course || g.course.code === course) &&
-      (tab !== "In progress" || (g.progress > 0 && g.progress < 100)) &&
+      (tab !== "In progress" || inProgress(g)) &&
       (tab !== "Favorites" || g.favorite) &&
       [g.title, g.course.code, g.course.name, g.excerpt].some((value) =>
         value.toLowerCase().includes(term),
@@ -240,16 +245,23 @@ export default function Home() {
           {section === "Courses" ? (
             <>
               <h1>Courses</h1>
-              {courses.map((c) => (
-                <button
-                  className={c.color + " my-5"}
-                  key={c.code}
-                  onClick={() => chooseCourse(c.code)}
-                >
-                  <span className="badge">{c.code}</span>
-                  {c.name}
-                </button>
-              ))}
+              <div className="cards mt-8">
+                {courses.map((c) => {
+                  const members = guides.filter(
+                    (g) => g.course.code === c.code,
+                  );
+                  return (
+                    <CourseCard
+                      key={c.code}
+                      label={c.code + " · " + c.name + " · Fall 2026"}
+                      tone={c.color}
+                      count={members.length}
+                      activity={members[0]?.opened}
+                      choose={() => chooseCourse(c.code)}
+                    />
+                  );
+                })}
+              </div>
             </>
           ) : section === "Trash" ? (
             <>
@@ -265,13 +277,11 @@ export default function Home() {
                 <>
                   <h1>Good morning, Maya</h1>
                   <p>Pick up where you left off.</p>
-                  <div className="heading">
-                    <h2>Continue studying</h2>
-                    {library("View library")}
-                  </div>
-                  <div className="cards">
-                    {guides.slice(0, 3).map((g) => item(g, true))}
-                  </div>
+                  <ContinueStudying
+                    guides={guides}
+                    render={(g) => item(g, true)}
+                    link={library("View library")}
+                  />
                 </>
               )}
               <div className="heading">
