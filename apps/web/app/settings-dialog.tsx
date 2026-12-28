@@ -1,10 +1,45 @@
 import { Dialog, Tabs } from "radix-ui";
 import { useState, type ReactNode } from "react";
-import { defaults } from "../../extension/canvas/panel";
 import { Button } from "./button";
-import { GuideSettings } from "./guide-settings";
+import {
+  GuideSettings,
+  SavedPresets,
+  reusableSettings,
+  guideDefaults,
+} from "./guide-settings";
 
 import type { Preset } from "./snapshot";
+
+export function ThemeSelect({
+  value,
+  change,
+}: {
+  value: string;
+  change: (next: "light" | "dark" | "system") => void | Promise<void>;
+}) {
+  const [failed, fail] = useState(false);
+  return (
+    <label>
+      Theme
+      <select
+        value={value}
+        onChange={async (e) => {
+          fail(false);
+          try {
+            await change(e.target.value as "light" | "dark" | "system");
+          } catch {
+            fail(true);
+          }
+        }}
+      >
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="system">System</option>
+      </select>
+      {failed && <span role="alert">Could not save theme.</span>}
+    </label>
+  );
+}
 
 export type AccountPanel = {
   show: (open: boolean) => void;
@@ -33,12 +68,11 @@ export function SettingsDialog({
   preferred?: Preset["value"];
   presets: Preset[];
 }) {
-  const [value, change] = useState(() => ({ ...defaults(), ...preferred }));
+  const [value, change] = useState(() => guideDefaults(preferred));
   const [message, report] = useState("");
   async function save() {
-    const { template, depth, order, include, supplemental } = value;
     try {
-      await saveDefaults({ template, depth, order, include, supplemental });
+      await saveDefaults(reusableSettings(value));
       report("Defaults saved for new guides.");
     } catch {
       report("Could not save defaults. Check browser storage.");
@@ -75,31 +109,16 @@ export function SettingsDialog({
             </Tabs.Content>
             <Tabs.Content value="Appearance">{appearance}</Tabs.Content>
             <Tabs.Content value="Study preferences">
-              {allowance && <h3>AI usage</h3>}
+              <h3>AI usage</h3>
               <p>{allowance}</p>
               {!panel.sample && (
-                <label>
-                  Saved presets
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      const preset = presets.find(
-                        (p) => p.id === e.target.value,
-                      );
-                      if (preset) {
-                        change({ ...defaults(), ...preset.value });
-                        report("");
-                      }
-                    }}
-                  >
-                    <option value="">
-                      {presets.length ? "Apply a preset" : "No saved presets"}
-                    </option>
-                    {presets.map((p) => (
-                      <option key={p.id}>{p.id}</option>
-                    ))}
-                  </select>
-                </label>
+                <SavedPresets
+                  presets={presets}
+                  apply={(value) => {
+                    change(guideDefaults(value));
+                    report("");
+                  }}
+                />
               )}
               <GuideSettings
                 preferences
@@ -117,7 +136,6 @@ export function SettingsDialog({
               <p role="status">{sync}</p>
               {!panel.sample && (
                 <>
-                  {" "}
                   <p>
                     Offline outlines, files and drafts stay on this device.
                     Other guides, citation excerpts and preferences sync to your

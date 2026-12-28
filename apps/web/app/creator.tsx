@@ -6,10 +6,15 @@ import {
   type DocumentRef,
 } from "./materials";
 import type { Transfer } from "../../extension/canvas/transfer";
-import { GuideSettings } from "./guide-settings";
+import {
+  GuideSettings,
+  SavedPresets,
+  reusableSettings,
+  guideDefaults,
+} from "./guide-settings";
 import type { Result } from "../../extension/extraction/types";
 import { useEffect, useRef, useState } from "react";
-import { defaults, type Settings } from "../../extension/canvas/panel";
+import { type Settings } from "../../extension/canvas/panel";
 import {
   CitationError,
   hasOmissions,
@@ -55,7 +60,7 @@ function load(key: string, preferred?: Preset["value"]): Draft {
         files: [],
         excluded: [],
         notes: "",
-        settings: { ...defaults(), ...preferred },
+        settings: guideDefaults(preferred),
         title: "Study guide",
       };
 }
@@ -196,7 +201,7 @@ function Editor({
           title: "Forest ecology",
           notes:
             "The canopy shelters birds and limits light reaching the forest floor.",
-          settings: { ...defaults(), ...preferred },
+          settings: guideDefaults(preferred),
           files: [],
           excluded: [],
         }
@@ -607,7 +612,7 @@ function Editor({
       {step === 1 && (
         <>
           <GuideSettings
-            reset={{ ...defaults(), ...preferred }}
+            reset={guideDefaults(preferred)}
             preview={preview}
             value={settings}
             change={(settings) => edit({ settings })}
@@ -615,27 +620,14 @@ function Editor({
           {!preview && (
             <>
               {" "}
-              <label>
-                Saved presets
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const preset = presets.find((p) => p.id === e.target.value);
-                    if (preset)
-                      edit({
-                        settings: {
-                          ...preset.value,
-                          instructions: settings.instructions,
-                        },
-                      });
-                  }}
-                >
-                  <option value="">Apply saved settings</option>
-                  {presets.map((p) => (
-                    <option key={p.id}>{p.id}</option>
-                  ))}
-                </select>
-              </label>
+              <SavedPresets
+                presets={presets}
+                apply={(value) =>
+                  edit({
+                    settings: { ...value, instructions: settings.instructions },
+                  })
+                }
+              />
               <Button
                 variant="secondary"
                 onClick={async () => {
@@ -646,12 +638,10 @@ function Editor({
                   });
                   if (!id) return;
                   const library = openLibrary(owner);
-                  const { template, depth, order, include, supplemental } =
-                    settings;
                   try {
                     await library.settings.put({
                       id,
-                      value: { template, depth, order, include, supplemental },
+                      value: reusableSettings(settings),
                     });
                   } catch {
                     fail("Could not save template.");

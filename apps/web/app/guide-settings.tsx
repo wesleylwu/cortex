@@ -1,3 +1,4 @@
+import type { Preset } from "./snapshot";
 import {
   BookOpen,
   GraduationCap,
@@ -12,6 +13,49 @@ import {
   options,
   type Settings,
 } from "../../extension/canvas/panel";
+
+export function guideDefaults(preferred?: Preset["value"]): Settings {
+  return { ...defaults(), ...preferred };
+}
+
+// Keep instructions and processing approval scoped to one guide.
+export function reusableSettings({
+  template,
+  depth,
+  order,
+  include,
+  supplemental,
+}: Settings): Preset["value"] {
+  return { template, depth, order, include, supplemental };
+}
+
+export function SavedPresets({
+  presets,
+  apply,
+}: {
+  presets: Preset[];
+  apply: (value: Preset["value"]) => void;
+}) {
+  return (
+    <label>
+      Saved presets
+      <select
+        value=""
+        onChange={(event) => {
+          const selected = presets.find((p) => p.id === event.target.value);
+          if (selected) apply(selected.value);
+        }}
+      >
+        <option value="">
+          {presets.length ? "Apply saved settings" : "No saved presets"}
+        </option>
+        {presets.map((p) => (
+          <option key={p.id}>{p.id}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 export function GuideSettings({
   preferences = false,

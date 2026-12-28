@@ -1,4 +1,8 @@
-import { SettingsDialog, type AccountPanel } from "./settings-dialog";
+import {
+  ThemeSelect,
+  SettingsDialog,
+  type AccountPanel,
+} from "./settings-dialog";
 import {
   Archive,
   BookOpen,
@@ -450,29 +454,20 @@ export function Library({
     />
   );
   const themeControl = (
-    <label>
-      Theme{" "}
-      <select
-        value={theme}
-        onChange={async (e) => {
-          const library = openLibrary(owner);
-          try {
-            await library.preferences.put({
-              id: "theme",
-              value: e.target.value as typeof theme,
-            });
-          } catch {
-            setError("Could not save theme.");
-          } finally {
-            library.db.close();
-          }
-        }}
-      >
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-        <option value="system">System</option>
-      </select>
-    </label>
+    <ThemeSelect
+      value={theme}
+      change={async (next) => {
+        const library = openLibrary(owner);
+        try {
+          await library.preferences.put({
+            id: "theme",
+            value: next,
+          });
+        } finally {
+          library.db.close();
+        }
+      }}
+    />
   );
   const notices = (
     <>

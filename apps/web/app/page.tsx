@@ -1,5 +1,5 @@
 "use client";
-import { SettingsDialog } from "./settings-dialog";
+import { ThemeSelect, SettingsDialog } from "./settings-dialog";
 import type { Preset } from "./snapshot";
 import { Creator } from "./creator";
 import { ActionDialogs } from "./action-dialog";
@@ -361,16 +361,7 @@ export default function Home() {
           preferred={preferred}
           saveDefaults={setPreferred}
           presets={[]}
-          appearance={
-            <label className="flex items-center gap-4">
-              Theme
-              <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-                <option value="system">System</option>
-              </select>
-            </label>
-          }
+          appearance={<ThemeSelect value={theme} change={setTheme} />}
         />
       )}
       <Dialog.Root
