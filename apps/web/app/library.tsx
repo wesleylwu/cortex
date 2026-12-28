@@ -33,7 +33,12 @@ import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
-import { commands, SidebarBrand, useSidebar } from "./navigation";
+import {
+  commands,
+  hasOpenOverlay,
+  SidebarBrand,
+  useSidebar,
+} from "./navigation";
 import { useEffect, useState, useRef } from "react";
 import { liveQuery } from "dexie";
 import {
@@ -365,7 +370,7 @@ export function Library({
   useEffect(() => {
     if (!snapshot) return;
     function onKey(e: KeyboardEvent) {
-      if (document.querySelector('[role="dialog"],[role="menu"]')) return;
+      if (hasOpenOverlay()) return;
       if (e.isComposing || e.altKey || e.repeat || help.current?.open) return;
       const key = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {
@@ -542,7 +547,7 @@ export function Library({
           (creating ? "max-w-[800px]" : "max-w-6xl")
         }
       >
-        <div className="flex gap-4 flex-wrap items-center">
+        <div className="workspace-links flex gap-4 flex-wrap items-center">
           <button
             className="link"
             onClick={() => (creating ? leaveCreator() : select(""))}

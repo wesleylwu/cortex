@@ -148,3 +148,9 @@ export function Navigation({
     </nav>
   );
 }
+
+export function hasOpenOverlay() {
+  return !!document.querySelector(
+    'dialog[open], [role="dialog"], [role="menu"]',
+  );
+}

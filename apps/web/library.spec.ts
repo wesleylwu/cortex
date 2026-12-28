@@ -58,11 +58,13 @@ test("reopen evidence and original after restarting Chrome", async ({
     await expect(
       page.getByLabel("Study progress for Forest layers"),
     ).toHaveValue("unmarked");
+    await page.getByText("Citations").click();
     await expect(
       page.getByText("Saplings tolerate shade.", { exact: true }),
     ).toBeVisible();
     await expect(page.getByText(/Trees.*v2.*7/)).toBeVisible();
     await expect(page.getByText(/fictional-oak-2026/)).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.getByLabel("Guide version").selectOption("0");
     await page.getByText("Back to library").click();
     await page.getByText("Forest ecology").click();
@@ -316,6 +318,8 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await enter(page);
   await seed(page);
   await page.getByText("Forest ecology").click();
+  await page.getByRole("button", { name: "Focus mode" }).click();
+  await expect(page.getByText("Back to workspace")).toBeHidden();
   const cite = page.getByRole("button", { name: "Citation 2", exact: true });
   await cite.focus();
   const before = await cite.boundingBox();
@@ -330,6 +334,33 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await page.keyboard.press("Escape");
   await expect(cite).toBeFocused();
   expect(await cite.boundingBox()).toEqual(before);
+  await expect(page.getByText("Back to workspace")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Back to workspace")).toBeVisible();
+});
+
+test("a completed guide reopens at the end outside focus mode", async ({
+  page,
+}) => {
+  await enter(page);
+  await seed(page);
+  await page.getByText("Forest ecology").click();
+  await expect(
+    page.getByRole("button", { name: /3. Canopy gaps/ }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("button", { name: /3. Canopy gaps/ }),
+  ).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await page.getByRole("button", { name: "Focus mode" }).click();
+  await page.getByLabel("Guide text").press("End");
+  await expect(page.getByText("100% read")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Back to workspace")).toBeVisible();
+  await expect(
+    page.getByLabel("Study progress for Succession"),
+  ).toBeInViewport();
 });
 
 test("signed-in shortcuts navigate without interrupting typing", async ({
