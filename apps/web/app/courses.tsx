@@ -55,11 +55,13 @@ export function CourseCard({
 }
 
 export function Courses({
+  inline = false,
   activity,
   owner,
   courses,
   choose,
 }: {
+  inline?: boolean;
   activity?: Map<string, { last: number; count: number }>;
   owner: string;
   courses: Course[];
@@ -71,6 +73,7 @@ export function Courses({
     const { db, courses } = openLibrary(owner);
     try {
       await courses.put(course);
+      if (inline) choose(course);
       edit(undefined);
       fail("");
     } catch {
@@ -116,7 +119,9 @@ export function Courses({
   );
   return (
     <>
-      {activity ? (
+      {inline ? (
+        add
+      ) : activity ? (
         <div className="mt-6 grid gap-6">
           {!courses.length ? (
             <div className="empty">

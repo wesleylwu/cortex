@@ -1,4 +1,6 @@
 "use client";
+import { Creator } from "./creator";
+import { ActionDialogs } from "./action-dialog";
 import { CourseCard } from "./courses";
 import { Palette } from "./palette";
 import { ViewTabs } from "./controls";
@@ -340,13 +342,23 @@ export default function Home() {
       <Dialog.Root open={!!modal} onOpenChange={() => setModal("")}>
         <Dialog.Portal>
           <Dialog.Overlay className="overlay" />
-          <Dialog.Content className="modal" aria-describedby={undefined}>
+          <Dialog.Content
+            className={
+              modal === "Create study guide" ? "modal creator-preview" : "modal"
+            }
+            aria-describedby={undefined}
+          >
             <Dialog.Title>{modal}</Dialog.Title>
             {modal === "Create study guide" && (
-              <p>
-                This sample workspace only includes fictional guides. Uploads
-                and guide creation are unavailable.
-              </p>
+              <ActionDialogs>
+                <Creator
+                  presets={[]}
+                  courses={[]}
+                  owner=""
+                  initial=""
+                  close={() => setModal("")}
+                />
+              </ActionDialogs>
             )}
             {modal === "Sample account" && (
               <p>

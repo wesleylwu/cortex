@@ -1,3 +1,4 @@
+import { reviewMaterials } from "./creator-navigation";
 import { expect, test } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
@@ -141,16 +142,23 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await page
       .getByLabel("Paste notes")
       .fill("Do not synchronize my private draft");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByLabel("Instructions").fill("private instructions");
-    await page.getByLabel("Depth").selectOption("Detailed");
+    await page.getByRole("button", { name: "Detailed" }).click();
     await page.getByText("Save template").click({ timeout: 3000 });
     await page.getByRole("dialog").getByLabel("Template name").fill("Midterm");
     await page.getByRole("dialog").getByLabel("Template name").press("Enter");
     await other.getByText("Create study guide", { exact: true }).click();
-    await other.getByLabel("Saved presets").selectOption({ label: "Midterm" });
-    await expect(other.getByLabel("Depth")).toHaveValue("Detailed");
-    await expect(other.getByLabel("Instructions")).toHaveValue("");
     await expect(other.getByLabel("Paste notes")).toHaveValue("");
+    await other.getByLabel("Paste notes").fill("Example");
+    await other.getByRole("button", { name: "Continue", exact: true }).click();
+    await other.getByLabel("Saved presets").selectOption({ label: "Midterm" });
+    await expect(
+      other.getByRole("button", { name: "Detailed", pressed: true }),
+    ).toBeVisible();
+    await expect(other.getByLabel("Instructions")).toHaveValue("");
+    await other.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(other.getByLabel("Paste notes")).toHaveValue("Example");
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page
       .getByRole("dialog")
@@ -243,6 +251,7 @@ test("offline outlines and their copies stay on this device during successful sy
   });
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("A private canopy survey.");
+  await reviewMaterials(page);
   await page.getByText("Save offline outline").click();
   await page.getByText("Back to library").click();
   await guideAction(page, "Duplicate");

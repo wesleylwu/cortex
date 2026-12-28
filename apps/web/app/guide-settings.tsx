@@ -1,4 +1,12 @@
 import {
+  BookOpen,
+  GraduationCap,
+  ListChecks,
+  Sprout,
+  SlidersHorizontal,
+} from "lucide-react";
+import { ViewTabs } from "./controls";
+import {
   defaults,
   templates,
   options,
@@ -6,86 +14,99 @@ import {
 } from "../../extension/canvas/panel";
 
 export function GuideSettings({
+  preview = false,
   value,
   change,
 }: {
+  preview?: boolean;
   value: Settings;
   change: (s: Settings) => void;
 }) {
   return (
     <div className="grid gap-3">
-      <h3>Guide settings</h3>
-      <div className="flex flex-wrap gap-4">
-        <label>
-          Template{" "}
-          <select
-            value={value.template}
-            onChange={(e) =>
-              change({
-                ...defaults(e.target.value),
-                instructions: value.instructions,
-              })
-            }
-          >
-            {templates.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Depth{" "}
-          <select
-            value={value.depth}
-            onChange={(e) => change({ ...value, depth: e.target.value })}
-          >
-            <option>Concise</option>
-            <option>Standard</option>
-            <option>Detailed</option>
-          </select>
-        </label>
-        <label>
-          Order{" "}
-          <select
-            value={value.order}
-            onChange={(e) => change({ ...value, order: e.target.value })}
-          >
-            <option>Topic</option>
-            <option>Course order</option>
-          </select>
-        </label>
+      <h3>Guide format</h3>
+      <div className="formats">
+        {templates.map((name, index) => {
+          const Icon = [
+            BookOpen,
+            GraduationCap,
+            ListChecks,
+            Sprout,
+            SlidersHorizontal,
+          ][index];
+          return (
+            <button
+              key={name}
+              aria-pressed={value.template === name}
+              onClick={() =>
+                change({ ...defaults(name), instructions: value.instructions })
+              }
+            >
+              <Icon aria-hidden />
+              {name}
+            </button>
+          );
+        })}
       </div>
-      <div className="flex flex-wrap gap-3">
-        {options.map((o) => (
-          <label key={o}>
+      <h3>Depth</h3>
+      <ViewTabs
+        options={["Concise", "Standard", "Detailed"]}
+        value={value.depth}
+        change={(depth) => change({ ...value, depth })}
+      >
+        {null}
+      </ViewTabs>
+      <h3>Organization</h3>
+      <ViewTabs
+        options={["Topic", "Course order"]}
+        value={value.order}
+        change={(order) => change({ ...value, order })}
+      >
+        {null}
+      </ViewTabs>
+      <details>
+        <summary>Advanced settings</summary>
+        <h3 className="my-3">Included sections</h3>
+        <div className="flex flex-wrap gap-3">
+          {options.map((o) => (
+            <label key={o}>
+              <input
+                type="checkbox"
+                checked={value.include.includes(o)}
+                onChange={(e) =>
+                  change({
+                    ...value,
+                    include: e.target.checked
+                      ? [...value.include, o]
+                      : value.include.filter((v) => v !== o),
+                  })
+                }
+              />{" "}
+              {o}
+            </label>
+          ))}
+          <label>
             <input
               type="checkbox"
-              checked={value.include.includes(o)}
+              checked={value.supplemental}
               onChange={(e) =>
-                change({
-                  ...value,
-                  include: e.target.checked
-                    ? [...value.include, o]
-                    : value.include.filter((v) => v !== o),
-                })
+                change({ ...value, supplemental: e.target.checked })
               }
             />{" "}
-            {o}
+            Supplemental context
           </label>
-        ))}
-        <label>
-          <input
-            type="checkbox"
-            checked={value.supplemental}
-            onChange={(e) =>
-              change({ ...value, supplemental: e.target.checked })
-            }
-          />{" "}
-          Supplemental context
-        </label>
-      </div>
+        </div>
+      </details>
+      <button
+        className="link justify-self-start"
+        onClick={() => change(defaults())}
+      >
+        Reset to defaults
+      </button>
       <label>
         Instructions
         <textarea
+          readOnly={preview}
           className="block w-full border rounded-lg p-3"
           maxLength={1500}
           value={value.instructions}

@@ -24,17 +24,23 @@ import {
   saveGuide,
   type Course,
 } from "./library-store";
-import { courseLabel } from "./courses";
+import { FileText, Upload, Check } from "lucide-react";
+import { Courses, courseLabel } from "./courses";
 import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 
 type Draft = {
+  step?: number;
+  ai?: boolean;
   files: DocumentRef[];
   excluded: string[];
   notes: string;
   settings: Settings;
   title: string;
 };
+function draftKey(owner: string, courseId?: string) {
+  return JSON.stringify(["creation", owner, courseId]);
+}
 export function privateDraftKeys(owner: string) {
   const prefix = JSON.stringify(["creation", owner]).slice(0, -1) + ",";
   return Object.keys(localStorage).filter(
@@ -130,49 +136,33 @@ type Props = {
   presets: Preset[];
   canvas?: CanvasDraft;
   owner: string;
-  generation: ReturnType<typeof useGeneration>;
+  generation?: ReturnType<typeof useGeneration>;
   courses: Course[];
   initial: string;
   close: (id?: string) => void;
 };
 export function Creator(props: Props) {
-  const { courses, initial, owner } = props;
+  const { courses, initial } = props;
   const independent = courses.find(
     (c) => !c.canvas && c.name === "Independent study" && c.term === "Personal",
   );
+  const [revision, remount] = useState(0);
   const [selected, select] = useState(
     courses.find((c) => c.id === initial)?.id ?? independent?.id ?? "",
   );
-  const course = props.canvas?.course ?? courses.find((c) => c.id === selected);
-  const storageKey = JSON.stringify(["creation", owner, course?.id]);
+  const course =
+    props.canvas?.course ??
+    (selected ? courses.find((c) => c.id === selected) : independent);
   return (
-    <div className="grid gap-6">
-      <h2>Create study guide</h2>
-      {props.canvas ? (
-        <p>{courseLabel(props.canvas.course)}</p>
-      ) : (
-        <label className="grid gap-2">
-          Course{" "}
-          <select
-            value={course?.id ?? ""}
-            onChange={(e) => select(e.target.value)}
-          >
-            {!independent && <option value="">Independent study</option>}
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {courseLabel(c)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <Editor
-        key={storageKey}
-        {...props}
-        storageKey={storageKey}
-        course={course}
-      />
-    </div>
+    <Editor
+      key={revision}
+      {...props}
+      initialCourse={course}
+      select={(id) => {
+        select(id);
+        remount((n) => n + 1);
+      }}
+    />
   );
 }
 
@@ -182,17 +172,71 @@ function Editor({
   owner,
   generation,
   close,
-  storageKey,
-  course,
-}: Props & { storageKey: string; course?: Course }) {
+  courses,
+  initialCourse,
+  select,
+}: Props & { initialCourse?: Course; select: (id: string) => void }) {
+  const preview = !generation;
+  const waiting = generation?.waiting;
+  useEffect(
+    () => () => {
+      if (waiting) waiting.current = "";
+    },
+    [waiting],
+  );
+  const [created, setCreated] = useState<Course>();
+  const course = created ?? initialCourse;
+  const storageKey = draftKey(owner, course?.id);
   const { requestText } = useActionDialog();
-  const [draft, set] = useState(() => canvas?.draft ?? load(storageKey));
+  const [draft, set] = useState<Draft>(() =>
+    preview
+      ? {
+          title: "Forest ecology",
+          notes:
+            "The canopy shelters birds and limits light reaching the forest floor.",
+          settings: defaults(),
+          files: [],
+          excluded: [],
+        }
+      : (canvas?.draft ?? load(storageKey)),
+  );
+  const [saved, setSaved] = useState(
+    () => !preview && !canvas && !!localStorage.getItem(storageKey),
+  );
+  const [resuming, resume] = useState(saved);
+  const [step, show] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reconnect = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  function go(index: number) {
+    edit({ step: index });
+    resume(false);
+    show(index);
+    requestAnimationFrame(() => {
+      heading.current?.focus();
+      heading.current?.parentElement?.scrollIntoView({ block: "start" });
+    });
+  }
   const [error, fail] = useState("");
+  const [reading, setReading] = useState("");
   const [busy, run] = useState(false);
   const [results, review] = useState<Record<string, ResourceReview>>(
     canvas?.results ?? {},
   );
-  const [ai, mode] = useState(false);
+  const ai = draft.ai ?? false;
+  const [offline, setOffline] = useState(!navigator.onLine);
+  useEffect(() => {
+    function update() {
+      setOffline(!navigator.onLine);
+      approveSending(false);
+    }
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const [omissionsAccepted, acceptOmissions] = useState(false);
   const [sendingApproved, approveSending] = useState(false);
   const controller = useRef(new AbortController());
@@ -206,6 +250,7 @@ function Editor({
     acceptOmissions(false);
   }
   async function add(list: File[], existing?: DocumentRef) {
+    if (busy || preview || !list.length) return;
     run(true);
     reset();
     const selected = list.map(
@@ -217,6 +262,7 @@ function Editor({
     const parsed = { ...results };
     try {
       for (const [index, file] of list.entries()) {
+        setReading(file.name + " · " + (index + 1) + " of " + list.length);
         const { ref, result } = await readFile(
           file,
           selected[index],
@@ -232,21 +278,25 @@ function Editor({
         else updated.push(ref);
         parsed[ref.key] = result;
       }
+      setReading("");
       review(parsed);
       edit({ files: updated });
     } finally {
       run(false);
     }
   }
-  function edit(change: Partial<Draft>) {
+  function edit(change: Partial<Draft>, key = storageKey) {
     reset();
     const next = { ...draft, ...change };
     set(next);
     fail("");
     try {
-      if (canvas) return;
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      if (canvas || preview) return;
+      localStorage.setItem(key, JSON.stringify(next));
+      setSaved(true);
+      resume(false);
     } catch {
+      setSaved(false);
       fail("Draft could not be saved on this device.");
     }
   }
@@ -258,7 +308,7 @@ function Editor({
       passages: [{ location: "Notes", text: notes.trim() }],
     },
   ]);
-  const tooShort = (text: string) => ai && text.trim().length < 8;
+  const tooShort = (text: string) => step !== 0 && ai && text.trim().length < 8;
   const parts = all.filter(
     (p) => !excluded.includes(p.key) && !tooShort(p.text),
   );
@@ -284,9 +334,13 @@ function Editor({
     oversized ||
     !title.trim() ||
     (gaps && !omissionsAccepted) ||
-    (ai && (!sendingApproved || generation.pending || generation.blocked));
+    (ai &&
+      (offline ||
+        !sendingApproved ||
+        !!generation?.pending ||
+        generation?.blocked));
   async function save() {
-    if (blocked || busy) return;
+    if (!generation || blocked || busy) return;
     approveSending(false);
     fail("");
     run(true);
@@ -300,6 +354,7 @@ function Editor({
         created: Date.now(),
       };
       if (ai) {
+        generation.waiting.current = job.id;
         await generation.submit(job, payload);
         return;
       }
@@ -318,181 +373,356 @@ function Editor({
       run(false);
     }
   }
+  if (generation?.pending && generation.waiting.current === generation.pending)
+    return (
+      <div className="review">
+        <h2>{title}</h2>
+        <p>You can keep studying while Cortex prepares your guide.</p>
+        <Button onClick={() => close()}>Continue in workspace</Button>
+      </div>
+    );
+  const steps = ["Add materials", "Customize", "Review & create"];
   return (
-    <fieldset disabled={busy} className="grid gap-6 min-w-0">
-      <label>
-        Guide title{" "}
-        <input
-          value={title}
-          onChange={(e) => edit({ title: e.target.value })}
-        />
-      </label>
-      {canvas ? (
-        <p>
-          Canvas materials stay in this tab until you save or approve
-          generation.
-        </p>
-      ) : (
-        <p>
-          Drafts stay on this device. Reconnect PDFs after leaving this page.
-        </p>
-      )}
-      <label>
-        Choose PDFs{" "}
-        <input
-          type="file"
-          multiple
-          accept=".pdf,application/pdf"
-          onChange={(e) => {
-            void add(Array.from(e.target.files ?? []));
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {files.map((f, i) => {
-        const result = results[f.key];
-        return (
-          <section key={f.key} className="grid gap-2 border rounded-xl p-4">
-            <div className="flex justify-between">
-              <strong>
-                {i + 1} · {f.name}
-              </strong>
+    <fieldset disabled={busy} className="creator grid min-w-0">
+      <div>
+        <ol className="steps">
+          {steps.map((name, i) => (
+            <li key={name} aria-current={step === i ? "step" : undefined}>
+              <span>{step > i ? <Check size={16} /> : i + 1}</span>
+              {name}
+            </li>
+          ))}
+        </ol>
+        <h2 tabIndex={-1} ref={heading}>
+          {steps[step]}
+        </h2>
+        {preview ? (
+          <p>Fictional preview · Sign in to upload PDFs or create a guide.</p>
+        ) : canvas ? (
+          <p>
+            Canvas materials stay in this tab until you save or approve
+            generation.
+          </p>
+        ) : (
+          <p role="status">
+            {saved ? "Saved locally." : "Drafts stay on this device."}{" "}
+            {files.length > 0 && "Reconnect PDFs after leaving this page."}{" "}
+            {resuming && (
               <button
                 className="link"
                 onClick={() => {
-                  const next = { ...results };
-                  delete next[f.key];
-                  review(next);
-                  edit({
-                    files: files.filter((v) => v !== f),
-                    excluded: excluded.filter(
-                      (k) => !k.startsWith(f.key + ":"),
-                    ),
-                  });
+                  resume(false);
+                  if (files.length) reconnect.current?.focus();
+                  else if (chars && !oversized && title.trim())
+                    go(draft.step || 1);
+                  else heading.current?.focus();
                 }}
               >
-                Remove
+                Resume draft
               </button>
-            </div>
-            {result?.issue && <p>{result.issue}</p>}
-            {!canvas?.results[f.key] && !result?.passages.length && (
-              <label>
-                Reconnect {i + 1} · {f.name}{" "}
-                <input
-                  type="file"
-                  accept=".pdf"
+            )}
+          </p>
+        )}
+      </div>
+      {step === 0 && (
+        <>
+          {canvas ? (
+            <p>{courseLabel(canvas.course)}</p>
+          ) : (
+            <div className="flex flex-wrap gap-3 items-end">
+              <label className="min-w-0 grow">
+                Course
+                <select
+                  disabled={preview}
+                  value={course?.id ?? ""}
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void add([file], f);
-                    e.target.value = "";
+                    setCreated(undefined);
+                    select(e.target.value);
+                  }}
+                >
+                  {!courses.some(
+                    (c) =>
+                      c.name === "Independent study" &&
+                      c.term === "Personal" &&
+                      !c.canvas,
+                  ) && <option value="">Independent study</option>}
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {courseLabel(c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!preview && (
+                <Courses
+                  inline
+                  courses={courses}
+                  owner={owner}
+                  choose={(c) => {
+                    setCreated(c);
+                    edit({}, draftKey(owner, c.id));
                   }}
                 />
-              </label>
-            )}
-            {result?.passages.map((p, j) => {
-              const key = f.key + ":" + j;
-              const short = tooShort(p.text);
-              return (
-                <div key={key}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      disabled={!p.text || short}
-                      checked={!!p.text && !short && !excluded.includes(key)}
-                      onChange={(e) =>
+              )}
+            </div>
+          )}
+          <label>
+            Guide title{" "}
+            <input
+              readOnly={preview}
+              value={title}
+              onChange={(e) => edit({ title: e.target.value })}
+            />
+          </label>
+          <div
+            className="drop-zone"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              void add(Array.from(e.dataTransfer.files));
+            }}
+          >
+            <Upload aria-hidden />
+            <strong>Drop PDFs here</strong>
+            <small>Up to 50 MB per file</small>
+            <Button disabled={preview} onClick={() => picker.current?.click()}>
+              Choose PDFs
+            </Button>
+            <input
+              hidden
+              disabled={preview}
+              aria-label="Choose PDFs"
+              ref={picker}
+              type="file"
+              multiple
+              accept=".pdf,application/pdf"
+              onChange={(e) => {
+                void add(Array.from(e.target.files ?? []));
+                e.target.value = "";
+              }}
+            />
+          </div>
+          {files.map((f, i) => {
+            const result = results[f.key];
+            return (
+              <section key={f.key} className="grid gap-2 border rounded-xl p-4">
+                <div className="flex justify-between">
+                  <strong>
+                    <FileText className="inline mr-2" size={18} />
+                    {i + 1} · {f.name}
+                  </strong>
+                  {!canvas?.results[f.key] && (
+                    <button
+                      className="link"
+                      onClick={() => {
+                        const next = { ...results };
+                        delete next[f.key];
+                        review(next);
                         edit({
-                          excluded: e.target.checked
-                            ? excluded.filter((k) => k !== key)
-                            : [...excluded, key],
-                        })
-                      }
-                    />{" "}
-                    {documents[i].source.title} · {p.location}
-                  </label>
-                  <p className="max-h-40 overflow-auto whitespace-pre-wrap">
-                    {p.text}
-                  </p>
-                  {p.warning || (short && "Too short for Gemini")}
+                          files: files.filter((v) => v !== f),
+                          excluded: excluded.filter(
+                            (k) => !k.startsWith(f.key + ":"),
+                          ),
+                        });
+                      }}
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
-              );
-            })}
-          </section>
-        );
-      })}
-      <label>
-        Paste notes
-        <textarea
-          className="block w-full border rounded-lg p-3"
-          value={notes}
-          onChange={(e) => edit({ notes: e.target.value })}
-        />
-      </label>
-      {!!notes.trim() && tooShort(notes) && (
-        <p>Notes omitted. Enter at least eight characters.</p>
+                <p role="status">
+                  {!result
+                    ? busy
+                      ? "Reading PDF…"
+                      : "Reconnect required"
+                    : result.issue
+                      ? "Needs attention"
+                      : result.passages.length +
+                        " pages · " +
+                        (hasOmissions([documents[i]])
+                          ? "Check warnings"
+                          : "Ready")}
+                </p>
+                {result?.issue && <p>{result.issue}</p>}
+                {!canvas?.results[f.key] && !result?.passages.length && (
+                  <label>
+                    Reconnect {i + 1} · {f.name}{" "}
+                    <input
+                      ref={i === 0 ? reconnect : undefined}
+                      type="file"
+                      accept=".pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void add([file], f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
+                {result?.passages.map((p, j) => {
+                  const key = f.key + ":" + j;
+                  const short = tooShort(p.text);
+                  return (
+                    <div key={key}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          disabled={!p.text || short}
+                          checked={
+                            !!p.text && !short && !excluded.includes(key)
+                          }
+                          onChange={(e) =>
+                            edit({
+                              excluded: e.target.checked
+                                ? excluded.filter((k) => k !== key)
+                                : [...excluded, key],
+                            })
+                          }
+                        />{" "}
+                        {documents[i].source.title} · {p.location}
+                      </label>
+                      <p className="max-h-40 overflow-auto whitespace-pre-wrap">
+                        {p.text}
+                      </p>
+                      {p.warning || (short && "Too short for Gemini")}
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+          <label>
+            Paste notes
+            <textarea
+              className="block w-full border rounded-lg p-3"
+              readOnly={preview}
+              value={notes}
+              onChange={(e) => edit({ notes: e.target.value })}
+            />
+          </label>
+        </>
       )}
-      <label>
-        Saved presets
-        <select
-          value=""
-          onChange={(e) => {
-            const preset = presets.find((p) => p.id === e.target.value);
-            if (preset)
-              edit({
-                settings: {
-                  ...preset.value,
-                  instructions: settings.instructions,
-                },
-              });
-          }}
-        >
-          <option value="">Apply saved settings</option>
-          {presets.map((p) => (
-            <option key={p.id}>{p.id}</option>
-          ))}
-        </select>
-      </label>
-      <Button
-        variant="secondary"
-        onClick={async () => {
-          const id = await requestText({
-            title: "Save template",
-            field: "Template name",
-            submit: "Save",
-          });
-          if (!id) return;
-          const library = openLibrary(owner);
-          const { template, depth, order, include, supplemental } = settings;
-          try {
-            await library.settings.put({
-              id,
-              value: { template, depth, order, include, supplemental },
-            });
-          } catch {
-            fail("Could not save template.");
-          } finally {
-            library.db.close();
-          }
-        }}
-      >
-        Save template
-      </Button>
-      <GuideSettings
-        value={settings}
-        change={(settings) => edit({ settings })}
-      />
-      <label>
-        Generation mode{" "}
-        <select
-          value={ai ? "ai" : "offline"}
-          onChange={(e) => {
-            reset();
-            mode(e.target.value === "ai");
-          }}
-        >
-          <option value="offline">Offline outline</option>
-          <option value="ai">Gemini · public or synthetic only</option>
-        </select>
-      </label>
+      {step === 1 && (
+        <>
+          <GuideSettings
+            preview={preview}
+            value={settings}
+            change={(settings) => edit({ settings })}
+          />
+          {!preview && (
+            <>
+              {" "}
+              <label>
+                Saved presets
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const preset = presets.find((p) => p.id === e.target.value);
+                    if (preset)
+                      edit({
+                        settings: {
+                          ...preset.value,
+                          instructions: settings.instructions,
+                        },
+                      });
+                  }}
+                >
+                  <option value="">Apply saved settings</option>
+                  {presets.map((p) => (
+                    <option key={p.id}>{p.id}</option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                variant="secondary"
+                onClick={async () => {
+                  const id = await requestText({
+                    title: "Save template",
+                    field: "Template name",
+                    submit: "Save",
+                  });
+                  if (!id) return;
+                  const library = openLibrary(owner);
+                  const { template, depth, order, include, supplemental } =
+                    settings;
+                  try {
+                    await library.settings.put({
+                      id,
+                      value: { template, depth, order, include, supplemental },
+                    });
+                  } catch {
+                    fail("Could not save template.");
+                  } finally {
+                    library.db.close();
+                  }
+                }}
+              >
+                Save template
+              </Button>
+            </>
+          )}
+          <label>
+            Generation mode{" "}
+            <select
+              value={ai ? "ai" : "offline"}
+              onChange={(e) => {
+                edit({ ai: e.target.value === "ai" });
+              }}
+            >
+              <option value="offline">Offline outline</option>
+              <option disabled={offline} value="ai">
+                Gemini · public or synthetic only
+              </option>
+            </select>
+          </label>
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <section className="review">
+            <h3>{title}</h3>
+            <p>{course ? courseLabel(course) : "Independent study"}</p>
+            <p>
+              {settings.template} · {settings.depth} · {settings.order} ·{" "}
+              {ai ? "Gemini" : "Offline outline"}
+            </p>
+            <p>
+              {settings.include.join(", ")}
+              {settings.supplemental && " · Supplemental context"}
+            </p>
+            {settings.instructions && <p>{settings.instructions}</p>}
+            {files.map((file, i) => (
+              <div key={file.key}>
+                <strong>{file.name}</strong>
+                <p>
+                  {documents[i].issue ||
+                    (!documents[i].passages.length
+                      ? "Omitted · no readable pages"
+                      : documents[i].passages
+                          .map(
+                            (p, j) =>
+                              p.location +
+                              (!parts.some(
+                                (part) => part.key === file.key + ":" + j,
+                              )
+                                ? " (omitted)"
+                                : p.warning
+                                  ? " · " + p.warning
+                                  : ""),
+                          )
+                          .join(", "))}
+                </p>
+              </div>
+            ))}
+            {notes.trim() && (
+              <p>
+                Pasted notes ·{" "}
+                {tooShort(notes) ? "Omitted · too short" : "Included"}
+              </p>
+            )}
+          </section>
+        </>
+      )}
       <p>
         {parts.length} included pages or notes · {chars} characters ·
         approximately {Math.ceil(chars / 4)} text tokens
@@ -500,71 +730,112 @@ function Editor({
       {oversized && (
         <p role="alert">Select at most 30 pages and 60,000 characters.</p>
       )}
-      {gaps && (
-        <label>
-          <input
-            type="checkbox"
-            checked={omissionsAccepted}
-            onChange={(e) => {
-              acceptOmissions(e.target.checked);
-              approveSending(false);
-            }}
-          />{" "}
-          Accept omissions and use readable selections only
-        </label>
-      )}
-      {ai ? (
-        <div className="grid gap-3 rounded-xl border p-4">
+      <div role="status">
+        {offline && (
           <p>
-            Google Gemini via Cortex · Free-tier tests only. Paid keys may incur
-            charges. Google may retain and review free-tier inputs and outputs
-            for product improvement. Cortex keeps submitted material until
-            completion, cancellation or one hour, and the result for up to 24
-            hours. Reopen this library on this device within 24 hours to save
-            it.
+            Gemini requires a connection. Choose Offline outline to continue.
           </p>
-          <p role="status">One job · {generation.allowance}</p>
+        )}
+        {notes.trim() && tooShort(notes) && (
           <p>
-            Cortex verifies your session. Only the numbered text, locations and
-            settings below go to Google. Check for identifying text. Quote
-            matching does not verify claims.
+            Notes omitted. Enter at least eight characters or choose Offline
+            outline.
           </p>
-          <details>
-            <summary>Exact request to Cortex</summary>
-            <pre className="whitespace-pre-wrap max-h-64 overflow-auto">
-              {payload}
-            </pre>
-          </details>
-          <label>
-            <input
-              type="checkbox"
-              checked={sendingApproved}
-              onChange={(e) => approveSending(e.target.checked)}
-            />{" "}
-            I confirm all text and instructions are public or synthetic and
-            consent to sending them to Gemini.
-          </label>
-        </div>
-      ) : (
-        <p>
-          This outline stays on this device until you delete it or sign out. The
-          outline extracts sentences in source order using depth, instruction
-          keywords and practice questions. Other formatting and coverage options
-          apply to Gemini.
-        </p>
+        )}
+      </div>
+      {!chars && <p>Add readable text or reconnect a PDF to create a guide.</p>}
+      {!title.trim() && <p>Enter a guide title to continue.</p>}
+      {step === 2 && !preview && (
+        <>
+          {gaps && (
+            <label>
+              <input
+                type="checkbox"
+                checked={omissionsAccepted}
+                onChange={(e) => {
+                  acceptOmissions(e.target.checked);
+                  approveSending(false);
+                }}
+              />{" "}
+              Accept omissions and use readable selections only
+            </label>
+          )}
+          {ai ? (
+            <div className="grid gap-3 rounded-xl border p-4">
+              <p>
+                Google Gemini via Cortex · Free-tier tests only. Paid keys may
+                incur charges. Google may retain and review free-tier inputs and
+                outputs for product improvement. Cortex keeps submitted material
+                until completion, cancellation or one hour, and the result for
+                up to 24 hours. Reopen this library on this device within 24
+                hours to save it.
+              </p>
+              <p role="status">One job · {generation?.allowance}</p>
+              <p>
+                Cortex verifies your session. Only the numbered text, locations
+                and settings below go to Google. Check for identifying text.
+                Quote matching does not verify claims.
+              </p>
+              <details>
+                <summary>Exact request to Cortex</summary>
+                <pre className="whitespace-pre-wrap max-h-64 overflow-auto">
+                  {payload}
+                </pre>
+              </details>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={sendingApproved}
+                  onChange={(e) => approveSending(e.target.checked)}
+                />{" "}
+                I confirm all text and instructions are public or synthetic and
+                consent to sending them to Gemini.
+              </label>
+            </div>
+          ) : (
+            <p>
+              This outline stays on this device until you delete it or sign out.
+              The outline extracts sentences in source order using depth,
+              instruction keywords and practice questions. Other formatting and
+              coverage options apply to Gemini.
+            </p>
+          )}
+        </>
       )}
       {error && <p role="alert">{error}</p>}
-      {busy && <p role="status">Processing materials…</p>}
-      <Button aria-busy={busy} disabled={blocked} onClick={save}>
-        {busy
-          ? "Working…"
-          : ai
-            ? "Generate with Gemini"
-            : "Save offline outline"}
-      </Button>
-      <Button variant="secondary" onClick={() => close()}>
-        Back to library
-      </Button>
+      {busy && (
+        <p role="status">
+          {reading ? "Reading " + reading : "Creating guide…"}
+        </p>
+      )}
+      <footer>
+        <Button
+          variant="secondary"
+          onClick={() => (step ? go(step - 1) : close())}
+        >
+          {step ? "Back" : preview ? "Close preview" : "Back to library"}
+        </Button>
+        {step < 2 ? (
+          <Button
+            disabled={step === 0 && (!chars || oversized || !title.trim())}
+            onClick={() => go(step + 1)}
+          >
+            Continue
+          </Button>
+        ) : preview ? (
+          <a className="link" href="/account">
+            Sign in to create
+          </a>
+        ) : (
+          <Button aria-busy={busy} disabled={blocked} onClick={save}>
+            {busy
+              ? "Working…"
+              : ai
+                ? "Generate with Gemini"
+                : "Save offline outline"}
+          </Button>
+        )}
+      </footer>{" "}
     </fieldset>
   );
 }
@@ -635,10 +906,13 @@ async function storeGuide(
       },
     ],
   });
-  if (!course && localStorage.getItem(storageKey) === JSON.stringify(draft)) {
-    const key = JSON.stringify(["creation", owner, assigned]);
+  if (!course) {
+    // The student may have edited the draft while generation ran.
+    const latest = localStorage.getItem(storageKey);
+    const key = draftKey(owner, assigned);
     try {
-      localStorage.setItem(key, JSON.stringify(draft));
+      if (!latest || localStorage.getItem(key) !== null) return;
+      localStorage.setItem(key, latest);
       localStorage.removeItem(storageKey);
     } catch {
       // Keep the original draft if storage is full.
@@ -660,6 +934,8 @@ export function useGeneration(
   token: string,
   open: (id: string) => void,
 ) {
+  const waiting = useRef("");
+  const [ready, setReady] = useState("");
   const key = "generation:" + owner;
   const [pending, setPending] = useState<Job | null>(() =>
     JSON.parse(localStorage.getItem(key) ?? "null"),
@@ -714,6 +990,7 @@ export function useGeneration(
       );
       return;
     }
+    setReady("");
     notify("Preparing guide…");
     try {
       const response = await fetch("/api/generate", {
@@ -782,7 +1059,13 @@ export function useGeneration(
           if (stopped) return;
           clear(job);
           notify("Guide ready · " + job.draft.title, true);
-          open(job.id);
+          if (
+            waiting.current === job.id &&
+            location.pathname === "/create" &&
+            !document.querySelector('[role="dialog"]')
+          )
+            open(job.id);
+          else setReady(job.id);
           return;
         }
         if (
@@ -833,7 +1116,13 @@ export function useGeneration(
         ? "Daily limit reached"
         : "";
   return {
-    pending: !!pending,
+    waiting,
+    ready,
+    dismiss: () => {
+      setReady("");
+      notify("");
+    },
+    pending: pending?.id,
     submit,
     notice,
     error,

@@ -81,6 +81,38 @@ export function Library({
   useEffect(() => {
     if (!creating) setCanvas(undefined);
   }, [creating]);
+  useEffect(() => {
+    if (!canvas || !creating) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    const origin = location.pathname + location.search;
+    function back() {
+      const target = location.pathname + location.search;
+      if (target === origin) return;
+      visit(origin);
+      void leaveCreator(() => visit(target, true));
+    }
+    window.addEventListener("popstate", back, true);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("popstate", back, true);
+    };
+  }, [canvas, creating]);
+  async function leaveCreator(next = () => select("")) {
+    if (
+      canvas &&
+      !(await confirmAction({
+        title: "Leave Canvas materials?",
+        warning: "Unsaved Canvas selections and edits will be lost.",
+        submit: "Leave",
+      }))
+    )
+      return;
+    next();
+  }
   const selected = section === "guides" ? id : "";
   const courseId = section === "courses" ? id : "";
   const directory = section === "courses" && !id;
@@ -382,17 +414,17 @@ export function Library({
     <Palette
       open={palette}
       setOpen={showPalette}
-      go={navigate}
+      go={(target) => void leaveCreator(() => navigate(target))}
       guides={(items ?? [])
         .filter((g) => g.trashed === undefined)
         .sort((a, b) => recent(b) - recent(a))
         .map((g) => ({
           label: g.title,
-          run: () => openGuide(g),
+          run: () => void leaveCreator(() => openGuide(g)),
         }))}
       courses={ranked.map((c) => ({
         label: courseLabel(c),
-        run: () => chooseCourse(c),
+        run: () => void leaveCreator(() => chooseCourse(c)),
       }))}
     />
   );
@@ -469,9 +501,28 @@ export function Library({
       )}
       {error && <p role="alert">{error}</p>}
       <Notice {...generation.notice} />
+      {generation.ready && (
+        <div className="flex gap-3">
+          <Button
+            onClick={() =>
+              void leaveCreator(() => {
+                select(generation.ready);
+                generation.dismiss();
+              })
+            }
+          >
+            Open guide
+          </Button>
+          <Button variant="secondary" onClick={generation.dismiss}>
+            Dismiss
+          </Button>
+        </div>
+      )}
       {generation.error && <p role="alert">{generation.error}</p>}
       {generation.pending && (
-        <button onClick={generation.cancel}>Cancel generation</button>
+        <Button variant="secondary" onClick={generation.cancel}>
+          Cancel generation
+        </Button>
       )}
     </>
   );
@@ -486,10 +537,16 @@ export function Library({
     return (
       <section
         aria-label="Study guides"
-        className="mx-auto max-w-6xl p-5 grid gap-4 wrap-anywhere"
+        className={
+          "mx-auto p-5 grid gap-4 wrap-anywhere " +
+          (creating ? "max-w-[800px]" : "max-w-6xl")
+        }
       >
         <div className="flex gap-4 flex-wrap items-center">
-          <button className="link" onClick={() => select("")}>
+          <button
+            className="link"
+            onClick={() => (creating ? leaveCreator() : select(""))}
+          >
             Back to workspace
           </button>
           {globalSearch}
@@ -509,7 +566,8 @@ export function Library({
             courses={courses.filter((c) => !c.archived)}
             initial={params.get("course") ?? ""}
             close={(id) => {
-              select(id ?? "");
+              if (id) select(id);
+              else void leaveCreator();
             }}
           />
         ) : (

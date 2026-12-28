@@ -1,3 +1,4 @@
+import { reviewMaterials } from "./creator-navigation";
 import { execFileSync } from "node:child_process";
 import { chromium, expect, test } from "@playwright/test";
 import { resolve } from "node:path";
@@ -90,19 +91,28 @@ test("Canvas selection stays local through review and quick creation", async ({
     }
     await proceed.click();
     await expect(site.getByText("The canopy shelters birds.")).toBeVisible();
+    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(
       site.getByRole("textbox", { name: "Instructions" }),
     ).toHaveValue("Compare trees");
+    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(site.getByText("Save offline outline")).toBeDisabled();
     await site.getByLabel(/Accept omissions/).check();
+    await site.getByRole("button", { name: "Back", exact: true }).click();
+    await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByLabel("Paste notes").fill("More trees");
+    await reviewMaterials(site);
     await expect(site.getByLabel(/Accept omissions/)).not.toBeChecked();
+    await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByLabel("Generation mode").selectOption("ai");
+    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site.getByLabel(/Accept omissions/).check();
     await site.getByLabel(/I confirm/).check();
+    await site.getByRole("button", { name: "Back", exact: true }).click();
     await site
       .getByRole("textbox", { name: "Instructions" })
       .fill("Delay fixture");
+    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(site.getByLabel(/I confirm/)).not.toBeChecked();
     await expect(site.getByText("Generate with Gemini")).toBeDisabled();
     expect(submissions).toEqual([]);
@@ -111,10 +121,14 @@ test("Canvas selection stays local through review and quick creation", async ({
     await site.getByText("Generate with Gemini").click();
     await site.getByText("Cancel generation").click();
     await expect(site.getByText("Generation cancelled.")).toBeVisible();
+    await site.getByRole("button", { name: "Back", exact: true }).click();
+    await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByLabel("Guide title").fill("Edited selection");
+    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site
       .getByRole("textbox", { name: "Instructions" })
       .fill("Focus on light");
+    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site.getByLabel(/Accept omissions/).check();
     await site.getByLabel(/I confirm/).check();
     await site.getByText("Generate with Gemini").click();
