@@ -365,7 +365,8 @@ export function Library({
   useEffect(() => {
     if (!snapshot) return;
     function onKey(e: KeyboardEvent) {
-      if (document.querySelector('[role="dialog"],[role="menu"]')) return;
+      if (document.querySelector('dialog[open],[role="dialog"],[role="menu"]'))
+        return;
       if (e.isComposing || e.altKey || e.repeat || help.current?.open) return;
       const key = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {
@@ -542,7 +543,7 @@ export function Library({
           (creating ? "max-w-[800px]" : "max-w-6xl")
         }
       >
-        <div className="flex gap-4 flex-wrap items-center">
+        <div className="workspace-links flex gap-4 flex-wrap items-center">
           <button
             className="link"
             onClick={() => (creating ? leaveCreator() : select(""))}

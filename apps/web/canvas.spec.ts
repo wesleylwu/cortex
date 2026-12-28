@@ -140,9 +140,11 @@ test("Canvas selection stays local through review and quick creation", async ({
     await expect(
       site.getByRole("heading", { name: "Edited selection" }),
     ).toBeVisible();
+    await site.getByText("Citations").click();
     await expect(site.locator("blockquote").first()).toContainText(
       "The canopy shelters birds.",
     );
+    await site.keyboard.press("Escape");
     await site.getByText("Back to library").click();
     await canvas.bringToFront();
     await connect.click();
@@ -155,6 +157,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await expect(
       site.getByRole("heading", { name: "UCR · 42 study guide" }),
     ).toBeVisible();
+    await site.getByText("Citations").click();
     await expect(site.locator("blockquote").first()).toContainText(
       "The canopy shelters birds.",
     );

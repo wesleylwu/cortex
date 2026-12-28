@@ -121,6 +121,7 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
     [4, 1],
   ]);
   await page.reload();
+  await page.getByText("Citations").click();
   await expect(page.getByText(/1 · same.pdf .*Page 2/)).toBeVisible();
   await expect(page.getByText(/2 · same.pdf .*Page 3/)).toBeVisible();
   await expect(
@@ -144,7 +145,14 @@ test("drafts follow the pilot and course across a browser restart", async ({
     await first.getByLabel("Paste notes").fill("CORTEX / private research");
     await reviewMaterials(first);
     await first.getByText("Save offline outline").click();
-    await expect(first.getByText(/CORTEX \/ private research/)).toHaveCount(2);
+    await expect(first.getByLabel("Guide text")).toContainText(
+      "CORTEX / private research",
+    );
+    await first.getByText("Citations").click();
+    await expect(first.getByRole("dialog", { name: "Evidence" })).toContainText(
+      "CORTEX / private research",
+    );
+    await first.keyboard.press("Escape");
     await first.getByText("Back to library").click();
     await first.getByText("New course").click();
     await first.getByLabel("Course name").fill("BIO");
@@ -392,6 +400,7 @@ test("monthly exhaustion blocks submission while saved guides remain readable", 
   await expect(page.getByText("Generate with Gemini")).toBeDisabled();
   await page.getByText("Back to workspace").click();
   await page.getByRole("button", { name: "Study guide", exact: true }).click();
+  await page.getByText("Citations").click();
   await expect(
     page.getByText("Fictional sunlight.", { exact: true }).first(),
   ).toBeVisible();

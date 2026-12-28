@@ -68,9 +68,11 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await expect(
       other.getByLabel("Study progress for Canopy gaps"),
     ).toHaveValue("understood", { timeout: 10000 });
+    await other.getByText("Citations").click();
     await expect(
       other.getByText("Saplings tolerate shade.", { exact: true }),
     ).toBeVisible();
+    await other.keyboard.press("Escape");
     await other.getByText("Back to library").click();
     await other.context().setOffline(true);
     await other
@@ -270,6 +272,7 @@ test("offline outlines and their copies stay on this device during successful sy
   expect(uploads.join("")).not.toContain("private canopy");
   await page.reload();
   await page.getByText("Study guide (copy)", { exact: true }).click();
+  await page.getByText("Citations").click();
   await expect(
     page.getByText("A private canopy survey.", { exact: true }).first(),
   ).toBeVisible();
