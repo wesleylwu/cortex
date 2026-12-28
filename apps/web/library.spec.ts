@@ -409,3 +409,52 @@ test("signed-in shortcuts navigate without interrupting typing", async ({
   await page.keyboard.press("n");
   await expect(page.getByLabel("Paste notes")).toBeVisible();
 });
+
+test("personal study defaults apply to new guides and reset per-guide overrides", async ({
+  page,
+}) => {
+  await enter(page);
+  await page.getByText("Settings", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await test
+    .info()
+    .attach("Desktop account", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  await dialog.getByRole("tab", { name: "Account" }).press("ArrowRight");
+  await dialog.getByLabel("Theme").selectOption("dark");
+  await dialog.getByRole("tab", { name: "Study preferences" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog).toBeInViewport();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await test
+    .info()
+    .attach("Mobile study preferences", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  await dialog.getByRole("button", { name: "Detailed" }).click();
+  await dialog.getByText("Save defaults").click();
+  await expect(dialog.getByRole("status")).toContainText("Defaults saved");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  const drawer = page.getByLabel("Open sidebar");
+  await drawer.click();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeFocused();
+  await drawer.click();
+  await page.getByRole("button", { name: "Create study guide" }).click();
+  await page.getByLabel("Paste notes").fill("Personal preferences");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const detailed = page.getByRole("button", {
+    name: "Detailed",
+    pressed: true,
+  });
+  await expect(detailed).toBeVisible();
+  await page.getByRole("button", { name: "Concise" }).click();
+  await page.getByText("Reset to defaults").click();
+  await expect(detailed).toBeVisible();
+});

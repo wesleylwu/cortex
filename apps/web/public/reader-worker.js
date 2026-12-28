@@ -10,7 +10,10 @@ self.addEventListener("fetch", (event) => {
       /^\/(home|library|create|courses(\/[^/]+)?|guides\/[^/]+)$/.test(
         url.pathname,
       ));
-  if (!shell && !url.pathname.startsWith("/_next/static/")) return;
+  const asset =
+    !url.search &&
+    (url.pathname === "/icon.svg" || url.pathname.startsWith("/_next/static/"));
+  if (!shell && !asset) return;
   event.respondWith(
     fetch(request).catch(async () => {
       const cache = await caches.open("reader-shell-v1");

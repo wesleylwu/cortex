@@ -14,10 +14,14 @@ import {
 } from "../../extension/canvas/panel";
 
 export function GuideSettings({
+  preferences = false,
+  reset = defaults(),
   preview = false,
   value,
   change,
 }: {
+  preferences?: boolean;
+  reset?: Settings;
   preview?: boolean;
   value: Settings;
   change: (s: Settings) => void;
@@ -97,22 +101,21 @@ export function GuideSettings({
           </label>
         </div>
       </details>
-      <button
-        className="link justify-self-start"
-        onClick={() => change(defaults())}
-      >
+      <button className="link justify-self-start" onClick={() => change(reset)}>
         Reset to defaults
       </button>
-      <label>
-        Instructions
-        <textarea
-          readOnly={preview}
-          className="block w-full border rounded-lg p-3"
-          maxLength={1500}
-          value={value.instructions}
-          onChange={(e) => change({ ...value, instructions: e.target.value })}
-        />
-      </label>
+      {!preferences && (
+        <label>
+          Instructions
+          <textarea
+            readOnly={preview}
+            className="block w-full border rounded-lg p-3"
+            maxLength={1500}
+            value={value.instructions}
+            onChange={(e) => change({ ...value, instructions: e.target.value })}
+          />
+        </label>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { SettingsDialog, type AccountPanel } from "./settings-dialog";
 import {
   Archive,
   BookOpen,
@@ -64,13 +65,13 @@ export function Library({
   owner,
   token,
   incoming,
-  settings,
+  panel,
   name,
   email,
   syncStatus,
   signOut,
 }: {
-  settings: () => void;
+  panel: AccountPanel & { open: boolean };
   name: string;
   email: string;
   syncStatus: string;
@@ -79,6 +80,7 @@ export function Library({
   owner: string;
   token: string;
 }) {
+  const settings = () => panel.show(true);
   const { confirmAction, requestText } = useActionDialog();
   const [canvas, setCanvas] = useState(incoming?.draft);
   const { section, id, params } = useRoute();
@@ -132,16 +134,21 @@ export function Library({
   }
   const [snapshot, setItems] = useState<{
     theme?: Preference;
+    guide?: Preference;
     presets: Preset[];
     items: SavedGuide[];
     courses: Course[];
   }>();
+  const theme =
+    snapshot?.theme?.id === "theme" ? snapshot.theme.value : "light";
+  const preferred =
+    snapshot?.guide?.id === "guide" ? snapshot.guide.value : undefined;
   useEffect(() => {
-    document.documentElement.dataset.theme = snapshot?.theme?.value ?? "light";
+    document.documentElement.dataset.theme = theme;
     return () => {
       delete document.documentElement.dataset.theme;
     };
-  }, [snapshot?.theme?.value]);
+  }, [theme]);
   const courses = snapshot?.courses ?? [];
   const byId = new Map(courses.map((c) => [c.id, c]));
   const items = snapshot?.items.map((g) => {
@@ -188,6 +195,7 @@ export function Library({
     const subscription = liveQuery(() =>
       db.transaction("r", guides, courses, preferences, settings, async () => ({
         theme: await preferences.get("theme"),
+        guide: await preferences.get("guide"),
         presets: await settings.toArray(),
         items: await guides.toArray(),
         courses: await courses.toArray(),
@@ -385,6 +393,14 @@ export function Library({
         return;
       }
       if (creating || guide) return;
+      if (
+        key === "escape" &&
+        expanded &&
+        window.matchMedia("(max-width: 760px)").matches
+      ) {
+        toggleSidebar();
+        return;
+      }
       if (key === "escape" && e.target === search.current) {
         setFilters((current) => ({
           ...current,
@@ -409,7 +425,7 @@ export function Library({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [creating, guide, snapshot, filters.course, scope]);
+  }, [creating, guide, snapshot, filters.course, scope, expanded]);
 
   function openGuide(guide: SavedGuide) {
     select(guide.id);
@@ -432,6 +448,31 @@ export function Library({
         run: () => void leaveCreator(() => chooseCourse(c)),
       }))}
     />
+  );
+  const themeControl = (
+    <label>
+      Theme{" "}
+      <select
+        value={theme}
+        onChange={async (e) => {
+          const library = openLibrary(owner);
+          try {
+            await library.preferences.put({
+              id: "theme",
+              value: e.target.value as typeof theme,
+            });
+          } catch {
+            setError("Could not save theme.");
+          } finally {
+            library.db.close();
+          }
+        }}
+      >
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="system">System</option>
+      </select>
+    </label>
   );
   const notices = (
     <>
@@ -504,6 +545,25 @@ export function Library({
           </Dialog.Portal>
         </Dialog.Root>
       )}
+      {panel.open && (
+        <SettingsDialog
+          panel={panel}
+          email={email}
+          saveDefaults={async (value) => {
+            const library = openLibrary(owner);
+            try {
+              await library.preferences.put({ id: "guide", value });
+            } finally {
+              library.db.close();
+            }
+          }}
+          sync={syncStatus}
+          allowance={generation.allowance}
+          appearance={themeControl}
+          preferred={preferred}
+          presets={snapshot?.presets ?? []}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       <Notice {...generation.notice} />
       {generation.ready && (
@@ -564,6 +624,7 @@ export function Library({
         {creating ? (
           <Creator
             key={params.get("course")}
+            preferred={preferred}
             presets={snapshot?.presets ?? []}
             canvas={canvas}
             owner={owner}
@@ -751,29 +812,7 @@ export function Library({
           >
             <Keyboard />
           </button>
-          <label>
-            Theme{" "}
-            <select
-              value={snapshot?.theme?.value ?? "light"}
-              onChange={async (e) => {
-                const library = openLibrary(owner);
-                try {
-                  await library.preferences.put({
-                    id: "theme",
-                    value: e.target.value as Preference["value"],
-                  });
-                } catch {
-                  setError("Could not save theme.");
-                } finally {
-                  library.db.close();
-                }
-              }}
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="system">System</option>
-            </select>
-          </label>
+          {themeControl}
         </div>
         <div className="mx-auto max-w-[1240px] px-[5%] py-8">
           {notices}

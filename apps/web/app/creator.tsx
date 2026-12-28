@@ -47,7 +47,7 @@ export function privateDraftKeys(owner: string) {
     (key) => key.startsWith(prefix) || key === "generation:" + owner,
   );
 }
-function load(key: string): Draft {
+function load(key: string, preferred?: Preset["value"]): Draft {
   const raw = localStorage.getItem(key);
   return raw
     ? JSON.parse(raw)
@@ -55,7 +55,7 @@ function load(key: string): Draft {
         files: [],
         excluded: [],
         notes: "",
-        settings: defaults(),
+        settings: { ...defaults(), ...preferred },
         title: "Study guide",
       };
 }
@@ -133,6 +133,7 @@ export async function quickOutline(
 }
 
 type Props = {
+  preferred?: Preset["value"];
   presets: Preset[];
   canvas?: CanvasDraft;
   owner: string;
@@ -167,6 +168,7 @@ export function Creator(props: Props) {
 }
 
 function Editor({
+  preferred,
   presets,
   canvas,
   owner,
@@ -194,11 +196,11 @@ function Editor({
           title: "Forest ecology",
           notes:
             "The canopy shelters birds and limits light reaching the forest floor.",
-          settings: defaults(),
+          settings: { ...defaults(), ...preferred },
           files: [],
           excluded: [],
         }
-      : (canvas?.draft ?? load(storageKey)),
+      : (canvas?.draft ?? load(storageKey, preferred)),
   );
   const [saved, setSaved] = useState(
     () => !preview && !canvas && !!localStorage.getItem(storageKey),
@@ -605,6 +607,7 @@ function Editor({
       {step === 1 && (
         <>
           <GuideSettings
+            reset={{ ...defaults(), ...preferred }}
             preview={preview}
             value={settings}
             change={(settings) => edit({ settings })}
@@ -940,7 +943,7 @@ export function useGeneration(
   const [pending, setPending] = useState<Job | null>(() =>
     JSON.parse(localStorage.getItem(key) ?? "null"),
   );
-  const [usage, setUsage] = useState<Usage>();
+  const [usage, setUsage] = useState<Usage | null>();
   const [notice, setNotice] = useState({ message: "", success: false });
   function notify(message: string, success = false) {
     setNotice({ message, success });
@@ -956,12 +959,13 @@ export function useGeneration(
           headers,
           signal: controller.signal,
         });
-        if (response.ok) setUsage(await response.json());
+        setUsage(response.ok ? await response.json() : null);
       } catch {
-        /* Offline outlines remain available. */
+        if (!controller.signal.aborted) setUsage(null);
       }
     }
     refresh();
+    window.addEventListener("online", refresh, { signal: controller.signal });
     const timer = setInterval(refresh, 60000);
     return () => {
       controller.abort();
@@ -1130,17 +1134,15 @@ export function useGeneration(
     blocked: !!limitMessage,
     allowance: usage
       ? (limitMessage ? limitMessage + " · " : "") +
-        usage.used +
-        " of " +
-        usage.limit +
-        " daily jobs used · resets " +
+        Math.max(0, usage.limit - usage.used) +
+        " daily jobs remaining · resets " +
         new Date(usage.reset * 1000).toLocaleString() +
         " · " +
-        usage.monthly_used +
-        " of " +
-        usage.monthly_limit +
-        " monthly jobs used · resets " +
+        Math.max(0, usage.monthly_limit - usage.monthly_used) +
+        " monthly jobs remaining · resets " +
         new Date(usage.monthly_reset * 1000).toLocaleString()
-      : "Checking daily limits…",
+      : usage === null
+        ? "Usage unavailable. Offline outlines are still available."
+        : "Checking daily limits…",
   };
 }

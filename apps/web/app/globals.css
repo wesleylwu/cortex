@@ -694,13 +694,16 @@ article header button:focus-visible {
     width: 100%;
   }
   .personal .toolbar label:last-child {
-    font-size: 0;
-    gap: 0;
+    display: none;
   }
-  .personal .toolbar select {
-    font-size: 13px;
-    padding-left: 8px;
-    padding-right: 28px;
+  .personal .toolbar button,
+  .workspace-links button {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  nav button {
+    min-height: 44px;
   }
 }
 
@@ -1185,5 +1188,52 @@ dialog.evidence[open] {
     from {
       transform: var(--enter, translateX(100%));
     }
+  }
+}
+.modal.settings-panel {
+  width: min(94%, 720px);
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.settings-panel [role="tablist"] {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  background: var(--tint);
+  border-radius: 12px;
+  padding: 4px;
+}
+.settings-panel [role="tab"] {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.settings-panel [role="tab"][data-state="active"] {
+  background: var(--paper);
+  box-shadow: 0 1px 4px #0002;
+}
+.settings-panel [role="tabpanel"] {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.settings-panel [role="tabpanel"][data-state="inactive"] {
+  display: none;
+}
+@media (max-width: 700px) {
+  .modal.settings-panel {
+    width: 100%;
+    left: 0;
+    top: auto;
+    bottom: 0;
+    transform: none;
+    padding: 18px 16px max(18px, env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+  }
+  .settings-panel [role="tablist"] {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .settings-panel :is(button, select, summary) {
+    min-height: 44px;
   }
 }
