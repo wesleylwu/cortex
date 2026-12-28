@@ -3,51 +3,62 @@
   <head>
     <meta charset="utf-8" />
     <title>Cortex</title>
+    <link rel="stylesheet" href="../components/surfaces.css" />
     <style>
       body {
-        width: 240px;
-        margin: 0;
+        width: 300px;
         padding: 20px;
-        background: #fdfcfb;
-        color: #302c31;
-        font: 15px system-ui;
       }
-      strong {
-        font-size: 22px;
+      h1 {
+        margin: 0;
+        font-size: 24px;
+        letter-spacing: -0.04em;
+      }
+      p {
+        margin: 4px 0 16px;
+        color: var(--muted);
+        font-size: 14px;
       }
       a {
-        display: block;
-        margin-top: 16px;
-        background: #b83e40;
-        color: white;
-        padding: 12px;
-        border-radius: 10px;
+        display: flex;
+        justify-content: space-between;
+        padding: 11px 14px;
+        border-radius: 12px;
         text-decoration: none;
-        text-align: center;
-        font-weight: 600;
+        color: var(--ink);
+        font-weight: 550;
       }
-      a.practice {
-        background: #ffebe7;
-        color: #933431;
-        margin-top: 8px;
+      a::after {
+        content: "↗" / "";
       }
       a:hover {
+        background: var(--blush);
+        color: var(--red);
+      }
+      a.primary {
+        background: var(--primary);
         color: white;
-        background: #9b3236;
+        margin-bottom: 16px;
+      }
+      a.primary:hover {
+        background: #a21c32;
+      }
+      nav {
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--tint);
+        padding: 4px;
       }
     </style>
   </head>
   <body>
-    <strong>Cortex</strong
-    ><a href="./dashboard.html" target="_blank" rel="noopener"
-      >Open Cortex ↗</a
-    >
-    <a href="./practice.html?pdf" target="_blank" rel="noopener"
-      >Study PDFs ↗</a
-    >
-    <a href="./dashboard.html?practice" target="_blank" rel="noopener">Session guides ↗</a>
-    <a class="practice" href="./practice.html" target="_blank" rel="noopener"
-      >Practice course ↗</a
-    >
+    <h1>Cortex</h1>
+    <p>On a Canvas Modules page, choose <strong>Study with Cortex</strong> to select materials.</p>
+    <a class="primary" href="./dashboard.html" target="_blank" rel="noopener">Open Cortex</a>
+    <nav aria-label="Extension tools">
+      <a href="./practice.html?pdf" target="_blank" rel="noopener">Study PDFs</a>
+      <a href="./dashboard.html?practice" target="_blank" rel="noopener">Session guides</a>
+      <a href="./practice.html" target="_blank" rel="noopener">Practice course</a>
+    </nav>
   </body>
 </html>
