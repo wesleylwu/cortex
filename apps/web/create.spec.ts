@@ -1,3 +1,4 @@
+import { reviewMaterials } from "./creator-navigation";
 import { readFileSync } from "node:fs";
 import { chromium, test, expect, type Page } from "@playwright/test";
 
@@ -71,9 +72,7 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   await page.getByLabel("Reconnect 2").setInputFiles(files[1]);
   await expect(first).not.toBeChecked();
   await expect(page.getByText(/Reconnect 3/)).toBeVisible();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Generation mode").selectOption("ai");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await reviewMaterials(page, true);
   await expect(page.getByText(/approximately .* text tokens/)).toBeVisible();
   await expect(page.getByText(/Google may retain and review/)).toBeVisible();
   await page.getByText("Exact request to Cortex").click();
@@ -143,8 +142,7 @@ test("drafts follow the pilot and course across a browser restart", async ({
     const first = await context.newPage();
     await start(first);
     await first.getByLabel("Paste notes").fill("CORTEX / private research");
-    await first.getByRole("button", { name: "Continue", exact: true }).click();
-    await first.getByRole("button", { name: "Continue", exact: true }).click();
+    await reviewMaterials(first);
     await first.getByText("Save offline outline").click();
     await expect(first.getByText(/CORTEX \/ private research/)).toHaveCount(2);
     await first.getByText("Back to library").click();
@@ -211,9 +209,7 @@ test("reject bad evidence and flag a real quote contradicting the claim", async 
   );
   const excerpt = "Shade reduces growth.";
   await page.getByLabel("Paste notes").fill(excerpt);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Generation mode").selectOption("ai");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await reviewMaterials(page, true);
   const submit = async (
     evidence: { passage: number | string; excerpt: string }[],
   ) => {
@@ -262,9 +258,7 @@ test("report a selected page missing from otherwise genuine evidence", async ({
     .getByLabel("Choose PDFs")
     .setInputFiles("../extension/public/practice/reading.pdf");
   await expect(page.getByLabel(/reading.pdf · Page 2/)).toBeChecked();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Generation mode").selectOption("ai");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await reviewMaterials(page, true);
   await page.route("**/api/generate", (route) =>
     route.fulfill({ status: 202, json: { state: "preparing" } }),
   );
@@ -385,15 +379,12 @@ test("monthly exhaustion blocks submission while saved guides remain readable", 
   );
   await start(page);
   await page.getByLabel("Paste notes").fill("Fictional sunlight.");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await reviewMaterials(page);
   await page.getByText("Save offline outline").click();
   await page.getByText("Back to library").click();
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("Synthetic rainfall.");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Generation mode").selectOption("ai");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await reviewMaterials(page, true);
   await expect(
     page.getByRole("status").filter({ hasText: /Monthly limit reached/ }),
   ).toBeVisible();

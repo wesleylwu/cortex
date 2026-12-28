@@ -1,3 +1,4 @@
+import { reviewMaterials } from "./creator-navigation";
 import { expect, test } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
@@ -250,8 +251,7 @@ test("offline outlines and their copies stay on this device during successful sy
   });
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("A private canopy survey.");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await reviewMaterials(page);
   await page.getByText("Save offline outline").click();
   await page.getByText("Back to library").click();
   await guideAction(page, "Duplicate");

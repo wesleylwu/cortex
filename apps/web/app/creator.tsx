@@ -38,6 +38,9 @@ type Draft = {
   settings: Settings;
   title: string;
 };
+function draftKey(owner: string, courseId?: string) {
+  return JSON.stringify(["creation", owner, courseId]);
+}
 export function privateDraftKeys(owner: string) {
   const prefix = JSON.stringify(["creation", owner]).slice(0, -1) + ",";
   return Object.keys(localStorage).filter(
@@ -139,7 +142,7 @@ type Props = {
   close: (id?: string) => void;
 };
 export function Creator(props: Props) {
-  const { courses, initial, owner } = props;
+  const { courses, initial } = props;
   const independent = courses.find(
     (c) => !c.canvas && c.name === "Independent study" && c.term === "Personal",
   );
@@ -147,11 +150,12 @@ export function Creator(props: Props) {
   const [selected, select] = useState(
     courses.find((c) => c.id === initial)?.id ?? independent?.id ?? "",
   );
-  const course = props.canvas?.course ?? courses.find((c) => c.id === selected);
-  const storageKey = JSON.stringify(["creation", owner, course?.id]);
+  const course =
+    props.canvas?.course ??
+    (selected ? courses.find((c) => c.id === selected) : independent);
   return (
     <Editor
-      key={storageKey + revision}
+      key={revision}
       {...props}
       initialCourse={course}
       select={(id) => {
@@ -182,7 +186,7 @@ function Editor({
   );
   const [created, setCreated] = useState<Course>();
   const course = created ?? initialCourse;
-  const storageKey = JSON.stringify(["creation", owner, course?.id]);
+  const storageKey = draftKey(owner, course?.id);
   const { requestText } = useActionDialog();
   const [draft, set] = useState<Draft>(() =>
     preview
@@ -202,6 +206,7 @@ function Editor({
   const [resuming, resume] = useState(saved);
   const [step, show] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const reconnect = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   function go(index: number) {
     edit({ step: index });
@@ -209,7 +214,7 @@ function Editor({
     show(index);
     requestAnimationFrame(() => {
       heading.current?.focus();
-      heading.current?.scrollIntoView({ block: "start" });
+      heading.current?.parentElement?.scrollIntoView({ block: "start" });
     });
   }
   const [error, fail] = useState("");
@@ -303,7 +308,7 @@ function Editor({
       passages: [{ location: "Notes", text: notes.trim() }],
     },
   ]);
-  const tooShort = (text: string) => ai && text.trim().length < 8;
+  const tooShort = (text: string) => step !== 0 && ai && text.trim().length < 8;
   const parts = all.filter(
     (p) => !excluded.includes(p.key) && !tooShort(p.text),
   );
@@ -400,20 +405,14 @@ function Editor({
           </p>
         ) : (
           <p role="status">
-            {saved ? "Saved locally" : "Drafts stay on this device."}{" "}
+            {saved ? "Saved locally." : "Drafts stay on this device."}{" "}
             {files.length > 0 && "Reconnect PDFs after leaving this page."}{" "}
             {resuming && (
               <button
                 className="link"
                 onClick={() => {
                   resume(false);
-                  if (files.length)
-                    heading.current
-                      ?.closest("fieldset")
-                      ?.querySelector<HTMLInputElement>(
-                        'input[type="file"]:not([hidden])',
-                      )
-                      ?.focus();
+                  if (files.length) reconnect.current?.focus();
                   else if (chars && !oversized && title.trim())
                     go(draft.step || 1);
                   else heading.current?.focus();
@@ -461,7 +460,7 @@ function Editor({
                   owner={owner}
                   choose={(c) => {
                     setCreated(c);
-                    edit({}, JSON.stringify(["creation", owner, c.id]));
+                    edit({}, draftKey(owner, c.id));
                   }}
                 />
               )}
@@ -549,6 +548,7 @@ function Editor({
                   <label>
                     Reconnect {i + 1} · {f.name}{" "}
                     <input
+                      ref={i === 0 ? reconnect : undefined}
                       type="file"
                       accept=".pdf"
                       onChange={(e) => {
@@ -600,9 +600,6 @@ function Editor({
               onChange={(e) => edit({ notes: e.target.value })}
             />
           </label>
-          {!!notes.trim() && tooShort(notes) && (
-            <p>Notes omitted. Enter at least eight characters.</p>
-          )}
         </>
       )}
       {step === 1 && (
@@ -733,9 +730,19 @@ function Editor({
       {oversized && (
         <p role="alert">Select at most 30 pages and 60,000 characters.</p>
       )}
-      {offline && (
-        <p>Gemini requires a connection. Choose Offline outline to continue.</p>
-      )}
+      <div role="status">
+        {offline && (
+          <p>
+            Gemini requires a connection. Choose Offline outline to continue.
+          </p>
+        )}
+        {notes.trim() && tooShort(notes) && (
+          <p>
+            Notes omitted. Enter at least eight characters or choose Offline
+            outline.
+          </p>
+        )}
+      </div>
       {!chars && <p>Add readable text or reconnect a PDF to create a guide.</p>}
       {!title.trim() && <p>Enter a guide title to continue.</p>}
       {step === 2 && !preview && (
@@ -899,10 +906,13 @@ async function storeGuide(
       },
     ],
   });
-  if (!course && localStorage.getItem(storageKey) === JSON.stringify(draft)) {
-    const key = JSON.stringify(["creation", owner, assigned]);
+  if (!course) {
+    // The student may have edited the draft while generation ran.
+    const latest = localStorage.getItem(storageKey);
+    const key = draftKey(owner, assigned);
     try {
-      localStorage.setItem(key, JSON.stringify(draft));
+      if (!latest || localStorage.getItem(key) !== null) return;
+      localStorage.setItem(key, latest);
       localStorage.removeItem(storageKey);
     } catch {
       // Keep the original draft if storage is full.

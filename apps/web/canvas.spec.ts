@@ -1,3 +1,4 @@
+import { reviewMaterials } from "./creator-navigation";
 import { execFileSync } from "node:child_process";
 import { chromium, expect, test } from "@playwright/test";
 import { resolve } from "node:path";
@@ -100,8 +101,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByLabel("Paste notes").fill("More trees");
-    await site.getByRole("button", { name: "Continue", exact: true }).click();
-    await site.getByRole("button", { name: "Continue", exact: true }).click();
+    await reviewMaterials(site);
     await expect(site.getByLabel(/Accept omissions/)).not.toBeChecked();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByLabel("Generation mode").selectOption("ai");

@@ -1108,6 +1108,7 @@ article header button:enabled:hover {
   margin: 0;
 }
 .creator .tabs button {
+  justify-content: center;
   flex: 1;
   border-radius: 9px;
   border: 1px solid transparent;
@@ -1125,4 +1126,8 @@ article header button:enabled:hover {
 }
 .creator textarea {
   min-height: 120px;
+}
+
+.creator [role="status"]:empty {
+  position: absolute;
 }

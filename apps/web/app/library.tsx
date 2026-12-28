@@ -87,10 +87,21 @@ export function Library({
       event.preventDefault();
       event.returnValue = true;
     }
+    const origin = location.pathname + location.search;
+    function back() {
+      const target = location.pathname + location.search;
+      if (target === origin) return;
+      visit(origin);
+      void leaveCreator(() => visit(target, true));
+    }
+    window.addEventListener("popstate", back, true);
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("popstate", back, true);
+    };
   }, [canvas, creating]);
-  async function leaveCreator() {
+  async function leaveCreator(next = () => select("")) {
     if (
       canvas &&
       !(await confirmAction({
@@ -100,7 +111,7 @@ export function Library({
       }))
     )
       return;
-    select("");
+    next();
   }
   const selected = section === "guides" ? id : "";
   const courseId = section === "courses" ? id : "";
@@ -403,17 +414,17 @@ export function Library({
     <Palette
       open={palette}
       setOpen={showPalette}
-      go={navigate}
+      go={(target) => void leaveCreator(() => navigate(target))}
       guides={(items ?? [])
         .filter((g) => g.trashed === undefined)
         .sort((a, b) => recent(b) - recent(a))
         .map((g) => ({
           label: g.title,
-          run: () => openGuide(g),
+          run: () => void leaveCreator(() => openGuide(g)),
         }))}
       courses={ranked.map((c) => ({
         label: courseLabel(c),
-        run: () => chooseCourse(c),
+        run: () => void leaveCreator(() => chooseCourse(c)),
       }))}
     />
   );
@@ -493,10 +504,12 @@ export function Library({
       {generation.ready && (
         <div className="flex gap-3">
           <Button
-            onClick={() => {
-              select(generation.ready);
-              generation.dismiss();
-            }}
+            onClick={() =>
+              void leaveCreator(() => {
+                select(generation.ready);
+                generation.dismiss();
+              })
+            }
           >
             Open guide
           </Button>
@@ -536,7 +549,7 @@ export function Library({
           >
             Back to workspace
           </button>
-          {!canvas && globalSearch}
+          {globalSearch}
           <small>{syncStatus}</small>
           <button className="ml-auto" onClick={signOut}>
             Sign out
