@@ -81,6 +81,27 @@ export function Library({
   useEffect(() => {
     if (!creating) setCanvas(undefined);
   }, [creating]);
+  useEffect(() => {
+    if (!canvas || !creating) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [canvas, creating]);
+  async function leaveCreator() {
+    if (
+      canvas &&
+      !(await confirmAction({
+        title: "Leave Canvas materials?",
+        warning: "Unsaved Canvas selections and edits will be lost.",
+        submit: "Leave",
+      }))
+    )
+      return;
+    select("");
+  }
   const selected = section === "guides" ? id : "";
   const courseId = section === "courses" ? id : "";
   const directory = section === "courses" && !id;
@@ -469,9 +490,26 @@ export function Library({
       )}
       {error && <p role="alert">{error}</p>}
       <Notice {...generation.notice} />
+      {generation.ready && (
+        <div className="flex gap-3">
+          <Button
+            onClick={() => {
+              select(generation.ready);
+              generation.dismiss();
+            }}
+          >
+            Open guide
+          </Button>
+          <Button variant="secondary" onClick={generation.dismiss}>
+            Dismiss
+          </Button>
+        </div>
+      )}
       {generation.error && <p role="alert">{generation.error}</p>}
       {generation.pending && (
-        <button onClick={generation.cancel}>Cancel generation</button>
+        <Button variant="secondary" onClick={generation.cancel}>
+          Cancel generation
+        </Button>
       )}
     </>
   );
@@ -486,13 +524,19 @@ export function Library({
     return (
       <section
         aria-label="Study guides"
-        className="mx-auto max-w-6xl p-5 grid gap-4 wrap-anywhere"
+        className={
+          "mx-auto p-5 grid gap-4 wrap-anywhere " +
+          (creating ? "max-w-[800px]" : "max-w-6xl")
+        }
       >
         <div className="flex gap-4 flex-wrap items-center">
-          <button className="link" onClick={() => select("")}>
+          <button
+            className="link"
+            onClick={() => (creating ? leaveCreator() : select(""))}
+          >
             Back to workspace
           </button>
-          {globalSearch}
+          {!canvas && globalSearch}
           <small>{syncStatus}</small>
           <button className="ml-auto" onClick={signOut}>
             Sign out
@@ -509,7 +553,8 @@ export function Library({
             courses={courses.filter((c) => !c.archived)}
             initial={params.get("course") ?? ""}
             close={(id) => {
-              select(id ?? "");
+              if (id) select(id);
+              else void leaveCreator();
             }}
           />
         ) : (
