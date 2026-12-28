@@ -12,6 +12,7 @@
   --focus: light-dark(#5944bd, #c1b6ff);
   --edge: light-dark(#808593, #89899a);
   --primary: #c63e43;
+  --primary-hover: #a21c32;
 }
 * {
   box-sizing: border-box;

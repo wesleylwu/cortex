@@ -131,10 +131,16 @@ label {
   font-size: 14px;
   font-weight: 600;
 }
+.extract,
+.generation button,
+select,
+textarea {
+  min-height: 44px;
+}
 select,
 textarea {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   width: 100%;
   border: 1px solid var(--edge);
   border-radius: 10px;
@@ -243,6 +249,10 @@ p {
   margin-top: 10px;
   width: 100%;
 }
+.generation button:not(:last-of-type) {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
 .generation button:last-of-type {
   color: white;
   background: var(--primary);
@@ -273,7 +283,7 @@ textarea::placeholder {
 }
 .extract:enabled:hover,
 .generation button:last-of-type:enabled:hover {
-  background: #a21c32;
+  background: var(--primary-hover);
 }
 .settings {
   margin-top: 16px;
