@@ -4,7 +4,6 @@ import { Brand } from "../../components/Brand";
 import { Extraction } from "../../components/Extraction";
 import { pageMaterials } from "../../canvas/discovery";
 import type { Source } from "../../extraction/sources";
-import "@fontsource-variable/inter";
 import "../sidepanel/panel.css";
 import "./practice.css";
 

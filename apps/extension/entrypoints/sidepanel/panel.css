@@ -1,19 +1,7 @@
-* {
-  box-sizing: border-box;
-}
+@import "../../components/surfaces.css";
+
 body {
-  margin: 0;
-  font:
-    14px/1.5 "Inter Variable",
-    system-ui,
-    sans-serif;
-  color: #302c31;
-  background: #fdfcfb;
-  --border: #eae6e2;
-  --red: #a43737;
-  --paper: white;
-  --muted: #696366;
-  --blush: #ffebe7;
+  background: var(--tint);
 }
 main {
   max-width: 580px;
@@ -34,20 +22,20 @@ header,
 header,
 section,
 footer {
-  padding: 18px 20px;
+  padding: 18px clamp(12px, 5vw, 24px);
   border-bottom: 1px solid var(--border);
 }
 header {
   background: var(--paper);
 }
 .brand {
-  font-size: 21px;
+  font-size: 22px;
   letter-spacing: -0.8px;
 }
 .brand svg {
   width: 30px;
   height: 30px;
-  color: #e15b58;
+  color: var(--red);
 }
 svg {
   width: 17px;
@@ -59,10 +47,11 @@ h1,
 h2 {
   letter-spacing: -0.04em;
   margin: 4px 0 12px;
-  font-size: 21px;
+  font-size: 22px;
 }
 h2 {
-  font-size: 18px;
+  font-size: 19px;
+  font-weight: 600;
 }
 h1 span {
   background: var(--blush);
@@ -95,23 +84,19 @@ summary {
   color: var(--red);
   font-size: 13px;
 }
-button {
-  padding: 6px;
+button, header a, summary {
+  border-radius: 8px;
+  padding: 7px;
 }
-button:hover,
-a:hover {
-  text-decoration: underline;
-}
-:focus-visible {
-  outline: 2px solid var(--red);
-  outline-offset: 2px;
+button:enabled:hover, header a:hover, summary:hover {
+  background-color: var(--blush);
 }
 .list,
 .empty {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--paper);
-  max-height: 42vh;
+  max-height: max(160px, 42vh);
   overflow: auto;
 }
 .empty {
@@ -143,15 +128,22 @@ article details {
 label {
   display: block;
   margin: 12px 0 0;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
+}
+.extract,
+.generation button,
+select,
+textarea {
+  min-height: 44px;
 }
 select,
 textarea {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
   padding: 10px 11px;
   background: var(--paper);
   font-weight: 400;
@@ -159,10 +151,8 @@ textarea {
 textarea {
   resize: vertical;
 }
-.settings {
-  margin-top: 16px;
-}
 fieldset {
+  min-width: 0;
   border: 0;
   margin: 14px 0;
   padding: 0;
@@ -181,7 +171,8 @@ label:has(input) {
   margin: 8px 0;
 }
 input {
-  accent-color: #b83e40;
+  flex: none;
+  accent-color: var(--primary);
   width: 16px;
   height: 16px;
   margin: 0;
@@ -200,18 +191,6 @@ p {
   color: var(--muted);
   margin: 8px 0 0;
 }
-@media (prefers-color-scheme: dark) {
-  body {
-    color-scheme: dark;
-    background: #211f22;
-    color: #fff6ee;
-    --paper: #2d292d;
-    --blush: #563836;
-    --red: #ffa59e;
-    --muted: #cdc2c2;
-    --border: #494047;
-  }
-}
 .extraction {
   overflow-wrap: anywhere;
 }
@@ -223,12 +202,13 @@ p {
   width: 100%;
   margin-top: 14px;
   border-radius: 11px;
-  background: #b83e40;
+  background: var(--primary);
   color: white;
   padding: 12px;
 }
 .extract:disabled {
-  opacity: 0.6;
+  background: var(--border);
+  color: var(--muted);
   cursor: wait;
 }
 .source {
@@ -244,7 +224,7 @@ p {
 .source pre {
   white-space: pre-wrap;
   font:
-    13px/1.6 "Inter Variable",
+    13px/1.6 "Geist Variable",
     system-ui,
     sans-serif;
   max-height: 240px;
@@ -269,13 +249,57 @@ p {
   margin-top: 10px;
   width: 100%;
 }
+.generation button:not(:last-of-type) {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
 .generation button:last-of-type {
   color: white;
-  background: var(--red);
+  background: var(--primary);
   padding: 12px;
   border-radius: 10px;
 }
 .generation button:disabled {
-  opacity: 0.55;
+  background: var(--border);
+  color: var(--muted);
   cursor: default;
+}
+
+header a {
+  background: var(--blush);
+}
+select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 18px center, right 12px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+}
+textarea::placeholder {
+  color: var(--muted);
+}
+.extract:enabled:hover,
+.generation button:last-of-type:enabled:hover {
+  background: var(--primary-hover);
+}
+.settings {
+  margin-top: 16px;
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.settings[open] {
+  padding: 12px;
+}
+article button {
+  background: var(--tint);
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+  }
 }

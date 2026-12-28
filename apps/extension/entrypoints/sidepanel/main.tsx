@@ -11,7 +11,6 @@ import {
 import { ResourceSelection } from "../../components/ResourceSelection";
 import { accountURL } from "../../canvas/account";
 import { Brand } from "../../components/Brand";
-import "@fontsource-variable/inter";
 import "./panel.css";
 
 type Port = ReturnType<typeof browser.tabs.connect>;

@@ -1,0 +1,40 @@
+@import "@fontsource-variable/geist";
+
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(white, #19191e);
+  --ink: light-dark(#202124, #f6f6fb);
+  --muted: light-dark(#596479, #bcbcc8);
+  --border: light-dark(#e8eaed, #393942);
+  --tint: light-dark(#f8f9fb, #23232a);
+  --red: light-dark(#b73339, #ff9898);
+  --blush: light-dark(#fff0f0, #48262a);
+  --focus: light-dark(#5944bd, #c1b6ff);
+  --edge: light-dark(#808593, #89899a);
+  --primary: #c63e43;
+  --primary-hover: #a21c32;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 15px/1.5 "Geist Variable", system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  a, button, summary {
+    transition: background-color 160ms, transform 160ms;
+  }
+  a:hover, button:enabled:hover {
+    transform: translateY(-1px);
+  }
+  a:active, button:enabled:active {
+    transform: translateY(1px);
+  }
+}
