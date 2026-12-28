@@ -33,7 +33,12 @@ import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
-import { commands, SidebarBrand, useSidebar } from "./navigation";
+import {
+  commands,
+  hasOpenOverlay,
+  SidebarBrand,
+  useSidebar,
+} from "./navigation";
 import { useEffect, useState, useRef } from "react";
 import { liveQuery } from "dexie";
 import {
@@ -365,8 +370,7 @@ export function Library({
   useEffect(() => {
     if (!snapshot) return;
     function onKey(e: KeyboardEvent) {
-      if (document.querySelector('dialog[open],[role="dialog"],[role="menu"]'))
-        return;
+      if (hasOpenOverlay()) return;
       if (e.isComposing || e.altKey || e.repeat || help.current?.open) return;
       const key = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {

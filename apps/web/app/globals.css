@@ -1142,7 +1142,7 @@ article header button:enabled:hover {
   overscroll-behavior: contain;
 }
 .reader[data-focus="true"] .guide-text {
-  max-height: calc(100dvh - 215px);
+  max-height: max(65dvh, 100dvh - 215px);
 }
 .contents-list {
   margin-bottom: 12px;

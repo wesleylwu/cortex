@@ -1,3 +1,4 @@
+import { hasOpenOverlay } from "./navigation";
 import { Maximize2, Minimize2, Quote, X } from "lucide-react";
 import { Button } from "./button";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -59,7 +60,7 @@ export function Reader({
         event.key === "Escape" &&
         !event.repeat &&
         !event.defaultPrevented &&
-        !document.querySelector('dialog[open], [role="dialog"], [role="menu"]')
+        !hasOpenOverlay()
       )
         setFocused(false);
     }
@@ -160,7 +161,14 @@ function ReadingPane({
   const [selected, select] = useState<number | "all">();
   const contents = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
-    contents.current!.open = window.matchMedia("(min-width: 1024px)").matches;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const list = contents.current!;
+    function updateContents() {
+      list.open = desktop.matches;
+    }
+    updateContents();
+    desktop.addEventListener("change", updateContents);
+    return () => desktop.removeEventListener("change", updateContents);
   }, []);
   useLayoutEffect(() => {
     if (selected !== undefined) {
@@ -184,7 +192,9 @@ function ReadingPane({
       const target = element.children[position.section] as HTMLElement;
       if (target)
         element.scrollTop =
-          target.offsetTop + target.offsetHeight * position.fraction;
+          position.percent === 100
+            ? element.scrollHeight
+            : target.offsetTop + target.offsetHeight * position.fraction;
     }
     let last = element.scrollTop;
     function record() {
@@ -200,7 +210,12 @@ function ReadingPane({
         position: {
           section,
           fraction: (top - target.offsetTop) / target.offsetHeight,
-          percent: distance ? Math.round((100 * top) / distance) : 0,
+          percent:
+            distance <= 0
+              ? 0
+              : distance - top <= 1
+                ? 100
+                : Math.floor((100 * top) / distance),
         },
       });
     }
