@@ -10,11 +10,31 @@ export async function cacheReader() {
     .filter(
       (url) =>
         url.origin === location.origin &&
+        !url.search &&
         url.pathname.startsWith("/_next/static/") &&
         !url.pathname.includes("hot-update"),
     )
     .map((url) => url.href);
-  await cache.addAll([...new Set(urls), "/account"]);
+  // Fetch the public shell anonymously, even on a signed-in page.
+  const [shell, ...assets] = await Promise.all(
+    ["/account", "/icon.svg", ...new Set(urls)].map(async (url) => {
+      const response = await fetch(url, {
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+      });
+      if (
+        !response.ok ||
+        /private|no-store/i.test(response.headers.get("cache-control") ?? "")
+      )
+        throw Error("Not a public asset");
+      return { url, response };
+    }),
+  );
+  await Promise.all(
+    assets.map(({ url, response }) => cache.put(url, response)),
+  );
+  await cache.put(shell.url, shell.response);
 }
 
 export async function sessionKey(token: string) {

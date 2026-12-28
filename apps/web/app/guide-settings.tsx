@@ -1,3 +1,4 @@
+import type { Preset } from "./snapshot";
 import {
   BookOpen,
   GraduationCap,
@@ -13,11 +14,58 @@ import {
   type Settings,
 } from "../../extension/canvas/panel";
 
+export function guideDefaults(preferred?: Preset["value"]): Settings {
+  return { ...defaults(), ...preferred };
+}
+
+// Keep instructions and processing approval scoped to one guide.
+export function reusableSettings({
+  template,
+  depth,
+  order,
+  include,
+  supplemental,
+}: Settings): Preset["value"] {
+  return { template, depth, order, include, supplemental };
+}
+
+export function SavedPresets({
+  presets,
+  apply,
+}: {
+  presets: Preset[];
+  apply: (value: Preset["value"]) => void;
+}) {
+  return (
+    <label>
+      Saved presets
+      <select
+        value=""
+        onChange={(event) => {
+          const selected = presets.find((p) => p.id === event.target.value);
+          if (selected) apply(selected.value);
+        }}
+      >
+        <option value="">
+          {presets.length ? "Apply saved settings" : "No saved presets"}
+        </option>
+        {presets.map((p) => (
+          <option key={p.id}>{p.id}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function GuideSettings({
+  preferences = false,
+  reset = defaults(),
   preview = false,
   value,
   change,
 }: {
+  preferences?: boolean;
+  reset?: Settings;
   preview?: boolean;
   value: Settings;
   change: (s: Settings) => void;
@@ -97,22 +145,21 @@ export function GuideSettings({
           </label>
         </div>
       </details>
-      <button
-        className="link justify-self-start"
-        onClick={() => change(defaults())}
-      >
+      <button className="link justify-self-start" onClick={() => change(reset)}>
         Reset to defaults
       </button>
-      <label>
-        Instructions
-        <textarea
-          readOnly={preview}
-          className="block w-full border rounded-lg p-3"
-          maxLength={1500}
-          value={value.instructions}
-          onChange={(e) => change({ ...value, instructions: e.target.value })}
-        />
-      </label>
+      {!preferences && (
+        <label>
+          Instructions
+          <textarea
+            readOnly={preview}
+            className="block w-full border rounded-lg p-3"
+            maxLength={1500}
+            value={value.instructions}
+            onChange={(e) => change({ ...value, instructions: e.target.value })}
+          />
+        </label>
+      )}
     </div>
   );
 }

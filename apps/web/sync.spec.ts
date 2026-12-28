@@ -247,6 +247,32 @@ test("offline outlines and their copies stay on this device during successful sy
   page,
 }) => {
   await login(page, "private");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () => !!(await caches.match("/account", { ignoreVary: true })),
+      ),
+    )
+    .toBe(true);
+  const cached = await page.evaluate(async () =>
+    (
+      await Promise.all(
+        (await caches.keys()).map(async (key) =>
+          (await (await caches.open(key)).keys()).map((request) => request.url),
+        ),
+      )
+    ).flat(),
+  );
+  for (const url of cached)
+    expect(new URL(url).pathname + new URL(url).search).toMatch(
+      /^\/(account$|icon\.svg$|_next\/static\/[^?]+$)/,
+    );
+  await page.context().setOffline(true);
+  for (const route of ["/home", "/courses", "/library"]) {
+    await page.goto(route);
+    await expect(page.getByText(/Sync paused/)).toBeVisible();
+    await expect(page).toHaveURL(route);
+  }
   const uploads: string[] = [];
   page.on("request", (r) => {
     if (r.postData()) uploads.push(r.postData()!);
@@ -268,6 +294,7 @@ test("offline outlines and their copies stay on this device during successful sy
       r.ok(),
   );
   await page.getByLabel("Theme").selectOption("dark");
+  await page.context().setOffline(false);
   await synced;
   expect(uploads.join("")).not.toContain("private canopy");
   await page.reload();

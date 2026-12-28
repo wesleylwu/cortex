@@ -1,4 +1,6 @@
 "use client";
+import { ThemeSelect, SettingsDialog } from "./settings-dialog";
+import type { Preset } from "./snapshot";
 import { Creator } from "./creator";
 import { ActionDialogs } from "./action-dialog";
 import { CourseCard } from "./courses";
@@ -41,6 +43,7 @@ export default function Home() {
     requestAnimationFrame(() => toggleRef.current?.focus());
   }
   const [modal, setModal] = useState("");
+  const [preferred, setPreferred] = useState<Preset["value"]>();
   const [theme, setTheme] = useState("light");
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -339,7 +342,32 @@ export default function Home() {
           )}
         </main>
       </div>
-      <Dialog.Root open={!!modal} onOpenChange={() => setModal("")}>
+      {modal === "Settings" && (
+        <SettingsDialog
+          panel={{
+            sample: true,
+            show: () => setModal(""),
+            alert: null,
+            form: (
+              <p>
+                Maya Chen is a fictional student. Sign in to personalize your
+                account.
+              </p>
+            ),
+          }}
+          email="Sample workspace"
+          sync="Sample guides and preferences reset on reload. Nothing syncs to your account."
+          allowance="Sign in to check AI usage."
+          preferred={preferred}
+          saveDefaults={setPreferred}
+          presets={[]}
+          appearance={<ThemeSelect value={theme} change={setTheme} />}
+        />
+      )}
+      <Dialog.Root
+        open={!!modal && modal !== "Settings"}
+        onOpenChange={() => setModal("")}
+      >
         <Dialog.Portal>
           <Dialog.Overlay className="overlay" />
           <Dialog.Content
@@ -352,6 +380,7 @@ export default function Home() {
             {modal === "Create study guide" && (
               <ActionDialogs>
                 <Creator
+                  preferred={preferred}
                   presets={[]}
                   courses={[]}
                   owner=""
@@ -365,19 +394,6 @@ export default function Home() {
                 Maya Chen is a fictional student. Changes to sample guides reset
                 on reload.
               </p>
-            )}
-            {modal === "Settings" && (
-              <label className="flex items-center gap-4">
-                Theme
-                <select
-                  value={theme}
-                  onChange={(e) => setTheme(e.target.value)}
-                >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                  <option value="system">System</option>
-                </select>
-              </label>
             )}
             {modal === "Keyboard shortcuts" && (
               <div>

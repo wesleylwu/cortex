@@ -89,6 +89,9 @@ test("deleting a pilot account requires confirmation and leaves other students i
   await requestLink(page, "lee");
   await page.getByText("Skip setup").click();
   await page.getByText("Settings", { exact: true }).click();
+  await page
+    .getByRole("tab", { name: "Data & privacy" })
+    .click({ timeout: 3000 });
   await page.getByText("Delete account").click({ timeout: 5000 });
   await page.getByText("Cancel").click();
   await expect(

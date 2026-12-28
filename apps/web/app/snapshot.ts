@@ -3,7 +3,9 @@ import type { Settings } from "../../extension/canvas/panel";
 export const retentionDays = 30;
 export const expiryCutoff = () => Date.now() - retentionDays * 86400000;
 export type Preset = { id: string; value: Omit<Settings, "instructions"> };
-export type Preference = { id: "theme"; value: "light" | "dark" | "system" };
+export type Preference =
+  | { id: "guide"; value: Preset["value"] }
+  | { id: "theme"; value: "light" | "dark" | "system" };
 export type Snapshot = {
   preferences: Preference[];
   guides: SavedGuide[];

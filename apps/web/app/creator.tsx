@@ -6,10 +6,15 @@ import {
   type DocumentRef,
 } from "./materials";
 import type { Transfer } from "../../extension/canvas/transfer";
-import { GuideSettings } from "./guide-settings";
+import {
+  GuideSettings,
+  SavedPresets,
+  reusableSettings,
+  guideDefaults,
+} from "./guide-settings";
 import type { Result } from "../../extension/extraction/types";
 import { useEffect, useRef, useState } from "react";
-import { defaults, type Settings } from "../../extension/canvas/panel";
+import { type Settings } from "../../extension/canvas/panel";
 import {
   CitationError,
   hasOmissions,
@@ -47,7 +52,7 @@ export function privateDraftKeys(owner: string) {
     (key) => key.startsWith(prefix) || key === "generation:" + owner,
   );
 }
-function load(key: string): Draft {
+function load(key: string, preferred?: Preset["value"]): Draft {
   const raw = localStorage.getItem(key);
   return raw
     ? JSON.parse(raw)
@@ -55,7 +60,7 @@ function load(key: string): Draft {
         files: [],
         excluded: [],
         notes: "",
-        settings: defaults(),
+        settings: guideDefaults(preferred),
         title: "Study guide",
       };
 }
@@ -133,6 +138,7 @@ export async function quickOutline(
 }
 
 type Props = {
+  preferred?: Preset["value"];
   presets: Preset[];
   canvas?: CanvasDraft;
   owner: string;
@@ -167,6 +173,7 @@ export function Creator(props: Props) {
 }
 
 function Editor({
+  preferred,
   presets,
   canvas,
   owner,
@@ -194,11 +201,11 @@ function Editor({
           title: "Forest ecology",
           notes:
             "The canopy shelters birds and limits light reaching the forest floor.",
-          settings: defaults(),
+          settings: guideDefaults(preferred),
           files: [],
           excluded: [],
         }
-      : (canvas?.draft ?? load(storageKey)),
+      : (canvas?.draft ?? load(storageKey, preferred)),
   );
   const [saved, setSaved] = useState(
     () => !preview && !canvas && !!localStorage.getItem(storageKey),
@@ -605,6 +612,7 @@ function Editor({
       {step === 1 && (
         <>
           <GuideSettings
+            reset={guideDefaults(preferred)}
             preview={preview}
             value={settings}
             change={(settings) => edit({ settings })}
@@ -612,27 +620,14 @@ function Editor({
           {!preview && (
             <>
               {" "}
-              <label>
-                Saved presets
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const preset = presets.find((p) => p.id === e.target.value);
-                    if (preset)
-                      edit({
-                        settings: {
-                          ...preset.value,
-                          instructions: settings.instructions,
-                        },
-                      });
-                  }}
-                >
-                  <option value="">Apply saved settings</option>
-                  {presets.map((p) => (
-                    <option key={p.id}>{p.id}</option>
-                  ))}
-                </select>
-              </label>
+              <SavedPresets
+                presets={presets}
+                apply={(value) =>
+                  edit({
+                    settings: { ...value, instructions: settings.instructions },
+                  })
+                }
+              />
               <Button
                 variant="secondary"
                 onClick={async () => {
@@ -643,12 +638,10 @@ function Editor({
                   });
                   if (!id) return;
                   const library = openLibrary(owner);
-                  const { template, depth, order, include, supplemental } =
-                    settings;
                   try {
                     await library.settings.put({
                       id,
-                      value: { template, depth, order, include, supplemental },
+                      value: reusableSettings(settings),
                     });
                   } catch {
                     fail("Could not save template.");
@@ -940,7 +933,7 @@ export function useGeneration(
   const [pending, setPending] = useState<Job | null>(() =>
     JSON.parse(localStorage.getItem(key) ?? "null"),
   );
-  const [usage, setUsage] = useState<Usage>();
+  const [usage, setUsage] = useState<Usage | null>();
   const [notice, setNotice] = useState({ message: "", success: false });
   function notify(message: string, success = false) {
     setNotice({ message, success });
@@ -956,12 +949,13 @@ export function useGeneration(
           headers,
           signal: controller.signal,
         });
-        if (response.ok) setUsage(await response.json());
+        setUsage(response.ok ? await response.json() : null);
       } catch {
-        /* Offline outlines remain available. */
+        if (!controller.signal.aborted) setUsage(null);
       }
     }
     refresh();
+    window.addEventListener("online", refresh, { signal: controller.signal });
     const timer = setInterval(refresh, 60000);
     return () => {
       controller.abort();
@@ -1130,17 +1124,15 @@ export function useGeneration(
     blocked: !!limitMessage,
     allowance: usage
       ? (limitMessage ? limitMessage + " · " : "") +
-        usage.used +
-        " of " +
-        usage.limit +
-        " daily jobs used · resets " +
+        Math.max(0, usage.limit - usage.used) +
+        " daily jobs remaining · resets " +
         new Date(usage.reset * 1000).toLocaleString() +
         " · " +
-        usage.monthly_used +
-        " of " +
-        usage.monthly_limit +
-        " monthly jobs used · resets " +
+        Math.max(0, usage.monthly_limit - usage.monthly_used) +
+        " monthly jobs remaining · resets " +
         new Date(usage.monthly_reset * 1000).toLocaleString()
-      : "Checking daily limits…",
+      : usage === null
+        ? "Usage unavailable. Offline outlines are still available."
+        : "Checking daily limits…",
   };
 }

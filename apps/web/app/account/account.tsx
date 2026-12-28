@@ -18,7 +18,7 @@ import {
   signInRoute,
   visit,
 } from "../routes";
-import { Dialog } from "radix-ui";
+
 import { Library } from "../library";
 import { ActionDialogs, useActionDialog } from "../action-dialog";
 import { Button } from "../button";
@@ -385,7 +385,13 @@ function Workspace({
       {!settings && alert}
       <Library
         key={incoming?.draft?.id ?? incoming?.id}
-        settings={() => showSettings(true)}
+        panel={{
+          open: settings,
+          show: showSettings,
+          alert,
+          form: <Setup profile={account.profile} save={save} saving={saving} />,
+          remove,
+        }}
         name={account.profile?.name || ""}
         incoming={incoming}
         token={token}
@@ -394,23 +400,6 @@ function Workspace({
         syncStatus={syncStatus}
         signOut={leave}
       />
-      <Dialog.Root open={settings} onOpenChange={showSettings}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="overlay" />
-          <Dialog.Content className="modal">
-            <Dialog.Title>Account settings</Dialog.Title>
-            <Dialog.Description>{account.email}</Dialog.Description>
-            {alert}
-            <Setup profile={account.profile} save={save} saving={saving} />
-            <Button variant="danger" onClick={remove}>
-              Delete account
-            </Button>
-            <Dialog.Close asChild>
-              <Button variant="secondary">Close</Button>
-            </Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
     </>
   );
 }
