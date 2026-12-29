@@ -3,7 +3,7 @@ import { browser } from "wxt/browser";
 import type { Result } from "../extraction/types";
 import type { Settings } from "../canvas/panel";
 import { canvasLink, type Transfer } from "../canvas/transfer";
-import { inputs, hasOmissions, exceedsLimit } from "./composition";
+import { reviewSelection } from "./selection-review";
 
 import { accountURL } from "../canvas/account";
 
@@ -52,10 +52,7 @@ export function CanvasTransfer({
   const [message, notify] = useState("");
   const [busy, run] = useState(false);
   const [accepted, accept] = useState(false);
-  const parts = inputs(results);
-  const chars = parts.reduce((n, p) => n + p.text.length, 0);
-  const gaps = hasOmissions(results);
-  const oversized = exceedsLimit(chars, parts.length);
+  const { parts, chars, gaps, oversized, canCreate } = reviewSelection(results);
   async function send(action: "connect" | "outline" | "review") {
     run(true);
     notify("");
@@ -153,7 +150,7 @@ export function CanvasTransfer({
             </label>
           )}
           <button
-            disabled={busy || !chars || oversized || (gaps && !accepted)}
+            disabled={busy || !canCreate(accepted)}
             onClick={() => send("outline")}
           >
             Create offline outline

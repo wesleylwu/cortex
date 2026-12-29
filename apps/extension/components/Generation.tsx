@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { accountURL } from "../canvas/account";
 import type { Settings } from "../canvas/panel";
 import type { Result } from "../extraction/sources";
-import { createGuide, inputs, openGuide } from "./generate";
+import { createGuide, openGuide } from "./generate";
+import { reviewSelection } from "./selection-review";
 import { Sparkles } from "lucide-react";
 
 export function Generation({
@@ -34,7 +35,7 @@ export function Generation({
   const [error, setError] = useState("");
   const task = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => task.current?.abort(), []);
-  const readable = inputs(results);
+  const { parts: readable } = reviewSelection(results);
   const parts =
     pdfMode && ai
       ? readable.filter(
