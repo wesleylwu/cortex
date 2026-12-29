@@ -1,7 +1,7 @@
 import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 
-export const metadata = { title: "Cortex · Sample workspace" };
+export const metadata = { title: "Cortex" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

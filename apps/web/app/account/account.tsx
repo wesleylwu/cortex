@@ -85,9 +85,7 @@ export default function AccountPage() {
   return (
     <main className={browsing ? "max-w-none! p-0!" : "max-w-lg! pt-[10vh]!"}>
       {!browsing && (
-        <a href="/" className="text-xl font-bold">
-          cortex
-        </a>
+        <span className="text-xl font-bold">cortex</span>
       )}
       <div
         className={browsing ? undefined : "account-card mt-6 p-6 grid gap-5"}
@@ -159,11 +157,6 @@ export default function AccountPage() {
             </>
           ))}
       </div>
-      {!browsing && (
-        <a href="/" className="inline-block mt-5 underline">
-          Explore the separate sample workspace
-        </a>
-      )}
     </main>
   );
 }

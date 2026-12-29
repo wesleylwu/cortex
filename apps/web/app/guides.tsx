@@ -1,6 +1,5 @@
 import { ActionMenu, IconAction } from "./controls";
 import { Ellipsis, Star } from "lucide-react";
-import type { Guide } from "./samples";
 
 export function Progress({ progress }: { progress: number }) {
   return (
@@ -10,13 +9,6 @@ export function Progress({ progress }: { progress: number }) {
     </div>
   );
 }
-
-type Props = {
-  guide: Guide;
-  toggle: () => void;
-  open: () => void;
-  card?: boolean;
-};
 
 export function inProgress(g: { progress: number }) {
   return g.progress > 0 && g.progress < 100;
@@ -94,59 +86,6 @@ export function GuideCard({
         {!card && actions}
       </div>
     </article>
-  );
-}
-
-export function GuideItem({ guide, toggle, open, card }: Props) {
-  const { course, title, sources, opened, progress, favorite } = guide;
-  const actions = (
-    <GuideActions
-      title={title}
-      favorite={favorite}
-      toggle={toggle}
-      items={[
-        { label: "View details", select: open },
-        {
-          label: favorite ? "Remove from favorites" : "Add to favorites",
-          select: toggle,
-        },
-      ]}
-    />
-  );
-  if (card)
-    return (
-      <GuideCard
-        title={title}
-        open={open}
-        progress={progress}
-        tone={course.color}
-        actions={actions}
-        header={
-          <>
-            <course.Icon />
-            {course.code} · {course.name}
-          </>
-        }
-        details={
-          <>
-            {sources} sources · {opened}
-          </>
-        }
-      />
-    );
-  return (
-    <li className={course.color}>
-      <button className="title" onClick={open}>
-        <span className="badge">
-          <course.Icon />
-        </span>
-        {title}
-      </button>
-      <span className="badge">{course.code}</span>
-      <small>{opened}</small>
-      <Progress progress={progress} />
-      {actions}
-    </li>
   );
 }
 
