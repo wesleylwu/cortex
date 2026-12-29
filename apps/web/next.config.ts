@@ -1,5 +1,8 @@
 export default {
   devIndicators: false,
+  async redirects() {
+    return [{ source: "/", destination: "/account", permanent: false }];
+  },
   async rewrites() {
     return [
       "/home",

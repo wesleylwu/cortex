@@ -1,10 +1,8 @@
-# Cortex sample workspace
+# Cortex website
 
 From the repository root, run `pnpm install` and `pnpm web`, then open
-http://localhost:3000. The Next.js app uses fictional guides in memory.
-Refreshing resets favorites and preferences. No account, extension, API
-server or keys are needed. Guide details show sample excerpts. Creation
-is a preview.
+http://localhost:3000. The website opens the account page. Configure the
+private pilot below to sign in and use the workspace.
 
 Open Settings for themes. Press ⌘ / or Ctrl / for shortcuts. Use ⌘ K or Ctrl K to
 search by title, course or excerpt. Type a destination such as Library
@@ -16,7 +14,6 @@ build. The root build command still packages the extension.
 
 ## Private pilot
 
-Open /account for sign-in. The sample workspace at / stays independent.
 School and term setup use Supabase Auth metadata. Only the verified Auth
 ID and the server pilot list grant access.
 

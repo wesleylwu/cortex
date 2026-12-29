@@ -25,7 +25,8 @@ test("only the invited bearer can read their own account", async ({
 test("Google sign-in saves optional setup across reloads and sign-out clears the workspace", async ({
   page,
 }) => {
-  await page.goto("/account");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/account$/);
   await page.getByText("Continue with Google").click({ timeout: 5000 });
   await page.getByLabel("Preferred name").fill("Ada");
   await page.getByLabel("School").fill("North College");
