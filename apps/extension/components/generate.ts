@@ -1,12 +1,11 @@
 import { browser } from "wxt/browser";
 import type { Settings } from "../canvas/panel";
 import type { Guide } from "./guide";
-import { outline, inputs, verifiedSections } from "./composition";
-export { inputs };
-type Input = ReturnType<typeof inputs>[number];
+import { outline, verifiedSections } from "./composition";
+import type { SelectedPassage } from "./selection-review";
 
 export async function createGuide(
-  parts: Input[],
+  parts: SelectedPassage[],
   settings: Settings,
   course: string,
   mode: "offline" | "practice" | "pdf",

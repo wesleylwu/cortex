@@ -18,6 +18,9 @@ _Avoid_: Subpage
 The set of **resources** a student has chosen for a **study guide** in one course. A resource counts once even if the student selects it through several links.
 _Avoid_: Queue, batch
 
+**Selection review**:
+Confirmation of the material from a **selection** that will be used to create a **study guide**, including any omissions.
+
 **Source**:
 A **resource** whose content contributed to a **study guide**. A selected resource that could not be read is not a source.
 _Avoid_: Selection

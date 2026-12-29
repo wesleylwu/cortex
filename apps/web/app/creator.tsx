@@ -13,16 +13,20 @@ import {
   guideDefaults,
 } from "./guide-settings";
 import type { Result } from "../../extension/extraction/types";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { type Settings } from "../../extension/canvas/panel";
 import {
   CitationError,
-  hasOmissions,
-  exceedsLimit,
-  inputs,
   outline,
   verifiedSections,
 } from "../../extension/components/composition";
+import {
+  generationRequest,
+  initialReviewApproval,
+  reviewApproval,
+  reviewSelection,
+  type SelectedPassage,
+} from "../../extension/components/selection-review";
 import {
   defaultColor,
   openLibrary,
@@ -127,8 +131,11 @@ export async function quickOutline(
   owner: string,
   { id, course, draft, results }: CanvasDraft,
 ) {
-  const parts = inputs(documentsFor(draft.files, results));
-  if (!parts.length) throw Error();
+  const { parts, canCreate } = reviewSelection(
+    documentsFor(draft.files, results),
+  );
+  // The Canvas panel reviews omissions before transferring a quick outline.
+  if (!canCreate(true)) throw Error();
   await storeGuide(
     owner,
     { id, course, draft, parts, created: Date.now(), storageKey: "" },
@@ -231,11 +238,15 @@ function Editor({
     canvas?.results ?? {},
   );
   const ai = draft.ai ?? false;
+  const [{ omissionsAccepted, sendingApproved }, dispatchApproval] = useReducer(
+    reviewApproval,
+    initialReviewApproval,
+  );
   const [offline, setOffline] = useState(!navigator.onLine);
   useEffect(() => {
     function update() {
       setOffline(!navigator.onLine);
-      approveSending(false);
+      dispatchApproval({ type: "clear-sending" });
     }
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
@@ -244,22 +255,16 @@ function Editor({
       window.removeEventListener("offline", update);
     };
   }, []);
-  const [omissionsAccepted, acceptOmissions] = useState(false);
-  const [sendingApproved, approveSending] = useState(false);
   const controller = useRef(new AbortController());
   useEffect(() => {
     controller.current = new AbortController();
     return () => controller.current.abort();
   }, []);
   const { notes, settings, title, files, excluded } = draft;
-  function reset() {
-    approveSending(false);
-    acceptOmissions(false);
-  }
   async function add(list: File[], existing?: DocumentRef) {
     if (busy || preview || !list.length) return;
     run(true);
-    reset();
+    dispatchApproval({ type: "review-changed" });
     const selected = list.map(
       (file) => existing ?? { key: crypto.randomUUID(), name: file.name },
     );
@@ -293,7 +298,7 @@ function Editor({
     }
   }
   function edit(change: Partial<Draft>, key = storageKey) {
-    reset();
+    dispatchApproval({ type: "review-changed" });
     const next = { ...draft, ...change };
     set(next);
     fail("");
@@ -308,39 +313,21 @@ function Editor({
     }
   }
   const documents = documentsFor(files, results);
-  const all = inputs([
-    ...documents,
-    {
+  const notesText = notes.trim();
+  if (notesText)
+    documents.push({
       source: { key: "notes", title: "Pasted notes", kind: "page", href: "" },
-      passages: [{ location: "Notes", text: notes.trim() }],
-    },
-  ]);
-  const tooShort = (text: string) => step !== 0 && ai && text.trim().length < 8;
-  const parts = all.filter(
-    (p) => !excluded.includes(p.key) && !tooShort(p.text),
+      passages: [{ location: "Notes", text: notesText }],
+    });
+  const { resources, parts, chars, gaps, oversized, canCreate } = reviewSelection(
+    documents,
+    { excluded, forGemini: step !== 0 && ai },
   );
-  const gaps = parts.length !== all.length || hasOmissions(documents);
-  const payload = JSON.stringify(
-    {
-      settings,
-      pages: parts.map(({ document, page, text }) => ({
-        document,
-        page,
-        text,
-      })),
-      consent: true,
-      public_or_synthetic: true,
-    },
-    null,
-    2,
-  );
-  const chars = parts.reduce((n, p) => n + p.text.length, 0);
-  const oversized = exceedsLimit(chars, parts.length);
+  const notesPassage = resources[files.length]?.passages[0];
+  const payload = ai ? generationRequest(parts, settings) : "";
   const blocked =
-    !chars ||
-    oversized ||
     !title.trim() ||
-    (gaps && !omissionsAccepted) ||
+    !canCreate(omissionsAccepted) ||
     (ai &&
       (offline ||
         !sendingApproved ||
@@ -348,7 +335,7 @@ function Editor({
         generation?.blocked));
   async function save() {
     if (!generation || blocked || busy) return;
-    approveSending(false);
+    dispatchApproval({ type: "clear-sending" });
     fail("");
     run(true);
     try {
@@ -511,6 +498,7 @@ function Editor({
           </div>
           {files.map((f, i) => {
             const result = results[f.key];
+            const resource = resources[i];
             return (
               <section key={f.key} className="grid gap-2 border rounded-xl p-4">
                 <div className="flex justify-between">
@@ -546,7 +534,7 @@ function Editor({
                       ? "Needs attention"
                       : result.passages.length +
                         " pages · " +
-                        (hasOmissions([documents[i]])
+                        (resource.hasWarnings
                           ? "Check warnings"
                           : "Ready")}
                 </p>
@@ -566,18 +554,15 @@ function Editor({
                     />
                   </label>
                 )}
-                {result?.passages.map((p, j) => {
-                  const key = f.key + ":" + j;
-                  const short = tooShort(p.text);
+                {resource.passages.map((p) => {
+                  const { key, tooShort } = p;
                   return (
                     <div key={key}>
                       <label>
                         <input
                           type="checkbox"
-                          disabled={!p.text || short}
-                          checked={
-                            !!p.text && !short && !excluded.includes(key)
-                          }
+                          disabled={!p.readable || tooShort}
+                          checked={p.included}
                           onChange={(e) =>
                             edit({
                               excluded: e.target.checked
@@ -586,12 +571,12 @@ function Editor({
                             })
                           }
                         />{" "}
-                        {documents[i].source.title} · {p.location}
+                        {resource.source.title} · {p.location}
                       </label>
                       <p className="max-h-40 overflow-auto whitespace-pre-wrap">
                         {p.text}
                       </p>
-                      {p.warning || (short && "Too short for Gemini")}
+                      {p.warning || (tooShort && "Too short for Gemini")}
                     </div>
                   );
                 })}
@@ -688,16 +673,14 @@ function Editor({
               <div key={file.key}>
                 <strong>{file.name}</strong>
                 <p>
-                  {documents[i].issue ||
-                    (!documents[i].passages.length
+                  {resources[i].issue ||
+                    (!resources[i].passages.length
                       ? "Omitted · no readable pages"
-                      : documents[i].passages
+                      : resources[i].passages
                           .map(
-                            (p, j) =>
+                            (p) =>
                               p.location +
-                              (!parts.some(
-                                (part) => part.key === file.key + ":" + j,
-                              )
+                              (!p.included
                                 ? " (omitted)"
                                 : p.warning
                                   ? " · " + p.warning
@@ -707,10 +690,10 @@ function Editor({
                 </p>
               </div>
             ))}
-            {notes.trim() && (
+            {notesPassage && (
               <p>
                 Pasted notes ·{" "}
-                {tooShort(notes) ? "Omitted · too short" : "Included"}
+                {notesPassage.included ? "Included" : "Omitted · too short"}
               </p>
             )}
           </section>
@@ -729,7 +712,7 @@ function Editor({
             Gemini requires a connection. Choose Offline outline to continue.
           </p>
         )}
-        {notes.trim() && tooShort(notes) && (
+        {notesPassage?.tooShort && (
           <p>
             Notes omitted. Enter at least eight characters or choose Offline
             outline.
@@ -745,10 +728,12 @@ function Editor({
               <input
                 type="checkbox"
                 checked={omissionsAccepted}
-                onChange={(e) => {
-                  acceptOmissions(e.target.checked);
-                  approveSending(false);
-                }}
+                onChange={(e) =>
+                  dispatchApproval({
+                    type: "accept-omissions",
+                    checked: e.target.checked,
+                  })
+                }
               />{" "}
               Accept omissions and use readable selections only
             </label>
@@ -779,7 +764,12 @@ function Editor({
                 <input
                   type="checkbox"
                   checked={sendingApproved}
-                  onChange={(e) => approveSending(e.target.checked)}
+                  onChange={(e) =>
+                    dispatchApproval({
+                      type: "approve-sending",
+                      checked: e.target.checked,
+                    })
+                  }
                 />{" "}
                 I confirm all text and instructions are public or synthetic and
                 consent to sending them to Gemini.
@@ -837,7 +827,7 @@ type Job = {
   id: string;
   draft: Draft;
   course?: Course;
-  parts: ReturnType<typeof inputs>;
+  parts: SelectedPassage[];
   storageKey: string;
   created: number;
 };

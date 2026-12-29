@@ -1,27 +1,7 @@
 import type { Settings } from "../canvas/panel";
-import type { Result } from "../extraction/types";
+import type { SelectedPassage } from "./selection-review";
 import type { Section } from "./guide";
 
-export function inputs(results: Result[]) {
-  return results.flatMap(({ source, passages }, documentIndex) =>
-    passages.flatMap(({ location, text }, index) =>
-      text.trim()
-        ? [
-            {
-              document: documentIndex + 1,
-              page: index + 1,
-              key: source.key + ":" + index,
-              title: source.title,
-              location,
-              text,
-              source: { id: source.key, title: source.title },
-            },
-          ]
-        : [],
-    ),
-  );
-}
-type Input = ReturnType<typeof inputs>[number];
 interface DraftSection {
   title: string;
   text: string;
@@ -32,7 +12,7 @@ interface DraftSection {
 }
 const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
 
-export function outline(parts: Input[], settings: Settings): Section[] {
+export function outline(parts: SelectedPassage[], settings: Settings): Section[] {
   const terms = settings.instructions.toLowerCase().match(/[a-z]{4,}/g) ?? [];
   const size =
     settings.depth === "Concise" ? 1 : settings.depth === "Detailed" ? 5 : 3;
@@ -81,7 +61,7 @@ export class CitationError extends Error {}
 
 export function verifiedSections(
   data: { sections: DraftSection[] },
-  parts: Input[],
+  parts: SelectedPassage[],
   settings: Settings,
 ) {
   const covered = new Set<number>();
@@ -122,17 +102,4 @@ export function verifiedSections(
   if (covered.size !== parts.length)
     throw new CitationError("Incomplete source coverage.");
   return sections;
-}
-
-export function hasOmissions(results: Result[]) {
-  return results.some(
-    (r) =>
-      r.issue ||
-      !r.passages.length ||
-      r.passages.some((p) => p.warning || !p.text.trim()),
-  );
-}
-
-export function exceedsLimit(chars: number, count: number) {
-  return chars > 60000 || count > 30;
 }

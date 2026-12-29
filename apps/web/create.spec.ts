@@ -104,9 +104,13 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Accept omissions").check();
   await approve.check();
+  const exactRequest = page.getByText("Exact request to Cortex");
+  await exactRequest.click();
+  const reviewed = await exactRequest.locator("..").locator("pre").textContent();
   await submit.click();
   await expect(page.getByText("Citations")).toBeVisible();
   expect(sent).toHaveLength(2);
+  expect(sent[1]).toBe(reviewed);
   expect(sent[1]).not.toMatch(/same.pdf|Thylakoids are/);
   expect(
     JSON.parse(sent[1]).pages.map((p: { document: number; page: number }) => [
