@@ -105,7 +105,10 @@ progress::-moz-progress-bar {
   background: currentColor;
 }
 button,
-select {
+select,
+summary,
+[role="menuitem"],
+input:is([type="checkbox"], [type="radio"], [type="file"]) {
   cursor: pointer;
 }
 button,
@@ -135,7 +138,6 @@ svg {
   justify-content: space-between;
 }
 .toolbar label,
-.library-filters input,
 select {
   padding: 10px 14px;
   background: var(--tint);
@@ -218,16 +220,6 @@ select {
     background-image: none;
     padding-right: 14px;
   }
-}
-.library-filters label {
-  display: grid;
-  gap: 8px;
-  max-width: 100%;
-  min-width: 0;
-}
-.library-filters :is(select, input, button) {
-  height: 44px;
-  min-width: 0;
 }
 li {
   display: grid;
@@ -366,8 +358,13 @@ nav i {
   background: var(--bar);
 }
 .avatar {
-  padding: 10px;
-  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 9px;
 }
 .toolbar label {
   margin-right: auto;
@@ -493,19 +490,6 @@ nav i {
   }
 }
 
-@media (max-width: 760px) {
-  .library-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .library-filters input {
-    padding-inline: 7px;
-  }
-  .library-filters button {
-    grid-column: 1 / -1;
-  }
-}
-
 .personal nav {
   flex: none;
   width: clamp(246px, 19%, 290px);
@@ -521,16 +505,20 @@ nav i {
   letter-spacing: 0.1em;
   color: var(--muted);
 }
-.sidebar-folders button {
-  width: 100%;
+.sidebar-folder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-radius: 11px;
+}
+.sidebar-folder > button:first-child {
+  min-width: 0;
   text-align: left;
 }
-.personal .toolbar label:last-child {
-  width: auto;
-  margin: 0;
-  border: none;
-  background: transparent;
+.sidebar-folder > button:last-child {
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
+  justify-content: center;
 }
 .personal .tabs {
   margin-top: 18px;
@@ -539,24 +527,6 @@ nav i {
   --pastel: color-mix(in srgb, var(--bar) 16%, white);
 }
 
-.filters summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 10px 16px;
-  width: fit-content;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  font-weight: 600;
-}
-.filters[open] summary {
-  background: var(--active);
-  color: var(--accent);
-}
-.library-filters {
-  margin-top: 16px;
-}
 .undo {
   position: fixed;
   bottom: 24px;
@@ -579,9 +549,6 @@ article header button:enabled:hover {
 }
 article header button:focus-visible {
   outline-color: #5944bd;
-}
-.filters summary:focus-visible {
-  border-radius: 12px;
 }
 .guide-list .guide-body small {
   display: block;
@@ -615,7 +582,7 @@ article header button:focus-visible {
   justify-content: center;
 }
 .folder-card[data-drop-target="true"],
-.sidebar-folders button[data-drop-target="true"] {
+.sidebar-folder[data-drop-target="true"] {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   background: var(--active);
@@ -635,9 +602,6 @@ article header button:focus-visible {
   padding-right: 84px;
 }
 @media (max-width: 760px) {
-  .library-filters label {
-    width: 100%;
-  }
   .actions button {
     min-width: 44px;
     min-height: 44px;
@@ -698,9 +662,6 @@ article header button:focus-visible {
 @media (max-width: 760px) {
   .personal nav {
     width: 100%;
-  }
-  .personal .toolbar label:last-child {
-    display: none;
   }
   .personal .toolbar button,
   .workspace-links button {
@@ -774,7 +735,6 @@ select {
 }
 :is(form, fieldset, .modal)
   :is(textarea, input:not([type="checkbox"], [type="file"], [type="color"])),
-.library-filters input,
 select,
 .toolbar label:has(input) {
   padding-block: 10px;
@@ -1184,6 +1144,8 @@ dialog.evidence[open] {
 }
 .settings-panel [role="tab"] {
   min-height: 44px;
+  justify-content: center;
+  text-align: center;
   border-radius: 9px;
   font-weight: 600;
 }

@@ -267,10 +267,7 @@ function Workspace({
         "verified-account",
         JSON.stringify({ key, account }),
       );
-      cacheReader().catch(() => {
-        if (!controller.signal.aborted)
-          setError("Offline restart unavailable. Check browser storage.");
-      });
+      void cacheReader().catch(() => {});
     }
     load().catch(async () => {
       const cached = JSON.parse(

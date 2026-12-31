@@ -1,3 +1,4 @@
+import { seed } from "./library-fixture";
 import { reviewMaterials } from "./creator-navigation";
 import { readFileSync } from "node:fs";
 import { chromium, test, expect, type Page } from "@playwright/test";
@@ -10,7 +11,7 @@ async function start(page: Page) {
 async function resume(page: Page) {
   await page.getByRole("button", { name: "Create study guide" }).click();
 }
-test("private outline resumes locally and reopens with evidence", async ({
+test("draft format resumes locally before generation approval", async ({
   page,
 }) => {
   const sent: string[] = [];
@@ -30,7 +31,10 @@ test("private outline resumes locally and reopens with evidence", async ({
   const formats = page.getByRole("group", { name: "Guide format" });
   await expect(formats.getByRole("button")).toHaveText(["Notes", "Cheat sheet"]);
   await expect(formats.getByRole("button", { name: "Notes", pressed: true })).toBeVisible();
-  await expect(page.getByLabel("How to create")).toHaveValue("offline");
+  await expect(formats.getByRole("button", { name: "Cheat sheet" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
   await formats.getByRole("button", { name: "Cheat sheet" }).click();
   await page
     .getByRole("textbox", { name: "Instructions" })
@@ -41,9 +45,7 @@ test("private outline resumes locally and reopens with evidence", async ({
     "Compare trees",
   );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByText("Create on this device").click();
-  await expect(page.getByText("• A private canopy survey.")).toBeVisible();
-  await expect(page.getByText("Citations")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
   expect(sent).toEqual([]);
 });
 
@@ -68,23 +70,22 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
     .setInputFiles([...files, files[0], pdf(Buffer.from("broken"))], {
       timeout: 3000,
     });
-  const first = page.getByLabel("1 · same.pdf · Page 1");
+  const first = page.getByText("1 · same.pdf", { exact: true });
   await expect(page.getByText("Expected a readable PDF.")).toBeVisible();
-  await first.uncheck();
+  await expect(first).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose PDFs" })).toHaveCSS("cursor", "pointer");
+  await expect(page.getByText(/Stacks of thylakoids/)).toHaveCount(0);
   await page.getByLabel("Paste notes").fill("Synthetic sunlight.");
   await page.reload();
   await page.getByLabel("Reconnect 1").setInputFiles(files[0]);
   await expect(first).toBeVisible();
   await page.getByLabel("Reconnect 2").setInputFiles(files[1]);
-  await expect(first).not.toBeChecked();
   await expect(page.getByText(/Reconnect 3/)).toBeVisible();
-  await reviewMaterials(page, true);
-  await expect(page.getByText(/approximately .* text tokens/)).toBeVisible();
-  await expect(page.getByText(/Google may retain and review/)).toBeVisible();
-  await page.getByText("Exact request to Cortex").click();
-  await expect(page.getByText(/"public_or_synthetic":/)).toBeVisible();
-  const approve = page.getByLabel(/I confirm/);
-  const submit = page.getByText("Generate with Gemini");
+  await reviewMaterials(page);
+  await expect(page.getByText(/daily jobs? remaining/)).toBeVisible();
+  await expect(page.getByText(/resets|Exact request to Cortex|Gemini/)).toHaveCount(0);
+  const approve = page.getByLabel(/I approve submitting/);
+  const submit = page.getByRole("button", { name: "Generate", exact: true });
   await approve.check();
   await expect(submit).toBeDisabled();
   await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -110,20 +111,19 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Accept omissions").check();
   await approve.check();
-  const exactRequest = page.getByText("Exact request to Cortex");
-  await exactRequest.click();
-  const reviewed = await exactRequest.locator("..").locator("pre").textContent();
   await submit.click();
   await expect(page.getByText("Citations")).toBeVisible();
   expect(sent).toHaveLength(2);
-  expect(sent[1]).toBe(reviewed);
-  expect(sent[1]).not.toMatch(/same.pdf|Thylakoids are/);
+  expect(sent[1]).not.toContain("same.pdf");
+  const submission = JSON.parse(sent[1]);
+  expect(submission).toMatchObject({ consent: true, public_or_synthetic: true });
   expect(
-    JSON.parse(sent[1]).pages.map((p: { document: number; page: number }) => [
+    submission.pages.map((p: { document: number; page: number }) => [
       p.document,
       p.page,
     ]),
   ).toEqual([
+    [1, 1],
     [1, 2],
     [2, 1],
     [2, 2],
@@ -159,17 +159,7 @@ test("drafts follow the pilot and folder across a browser restart", async ({
     const first = await context.newPage();
     await start(first);
     await first.getByLabel("Paste notes").fill("CORTEX / private research");
-    await reviewMaterials(first);
-    await first.getByText("Create on this device").click();
-    await expect(first.getByLabel("Guide text")).toContainText(
-      "CORTEX / private research",
-    );
-    await first.getByText("Citations").click();
-    await expect(first.getByRole("dialog", { name: "Evidence" })).toContainText(
-      "CORTEX / private research",
-    );
-    await first.keyboard.press("Escape");
-    await first.getByText("Back to library").click();
+    await first.getByRole("button", { name: "Back to library" }).click();
     await first.getByRole("button", { name: "New folder" }).click();
     await first.getByLabel("Folder name").fill("Biology");
     await first.getByRole("button", { name: "Create folder" }).click();
@@ -203,17 +193,17 @@ test("drafts follow the pilot and folder across a browser restart", async ({
     await expect(
       page.getByRole("button", { name: "Notes", pressed: true }),
     ).toBeVisible();
+    await page.getByRole("textbox", { name: "Instructions" }).fill("Focus on light");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Create on this device", exact: true })
-      .click();
+    await page.getByLabel(/I approve submitting/).check();
+    await page.getByRole("button", { name: "Generate", exact: true }).click();
     await expect(page.getByLabel("Guide text")).toContainText("Biology notes");
     await page
       .getByRole("button", { name: "Back to library", exact: true })
       .click();
     await expect(
       page.getByRole("button", { name: "Study guide", exact: true }),
-    ).toHaveCount(1);
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Biology", exact: true }).click();
     await page
       .getByRole("button", { name: "Study guide", exact: true })
@@ -254,7 +244,7 @@ test("reject bad evidence and show the verified excerpt", async ({
   );
   const excerpt = "Shade reduces growth.";
   await page.getByLabel("Paste notes").fill(excerpt);
-  await reviewMaterials(page, true);
+  await reviewMaterials(page);
   const submit = async (
     evidence: { passage: number | string; excerpt: string }[],
   ) => {
@@ -273,8 +263,8 @@ test("reject bad evidence and show the verified excerpt", async ({
         }),
       { times: 1 },
     );
-    await page.getByLabel(/I confirm/).check();
-    await page.getByText("Generate with Gemini").click();
+    await page.getByLabel(/I approve submitting/).check();
+    await page.getByRole("button", { name: "Generate", exact: true }).click();
   };
   for (const evidence of [
     [{ passage: 2, excerpt }],
@@ -302,8 +292,8 @@ test("report a selected page missing from otherwise genuine evidence", async ({
   await page
     .getByLabel("Choose PDFs")
     .setInputFiles("../extension/public/practice/reading.pdf");
-  await expect(page.getByLabel(/reading.pdf · Page 2/)).toBeChecked();
-  await reviewMaterials(page, true);
+  await expect(page.getByText("1 · reading.pdf", { exact: true })).toBeVisible();
+  await reviewMaterials(page);
   await page.route("**/api/generate", (route) =>
     route.fulfill({ status: 202, json: { state: "preparing" } }),
   );
@@ -328,8 +318,8 @@ test("report a selected page missing from otherwise genuine evidence", async ({
       },
     }),
   );
-  await page.getByLabel(/I confirm/).check();
-  await page.getByText("Generate with Gemini").click();
+  await page.getByLabel(/I approve submitting/).check();
+  await page.getByRole("button", { name: "Generate", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: /Incomplete source coverage/ }),
   ).toBeVisible();
@@ -349,13 +339,12 @@ test("accepted generation survives closing Chrome and saves once", async ({
     await start(page);
     await page.getByLabel("Paste notes").fill("Synthetic sunlight.");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page.getByLabel("How to create").selectOption("ai");
     await page
       .getByRole("textbox", { name: "Instructions" })
       .fill("Delay fixture");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page.getByLabel(/I confirm/).check();
-    await page.getByText("Generate with Gemini").click();
+    await page.getByLabel(/I approve submitting/).check();
+    await page.getByRole("button", { name: "Generate", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Continue in workspace" }),
     ).toBeVisible();
@@ -386,16 +375,15 @@ test("a second tab cannot replace a pending guide and cancellation keeps the dra
       .getByLabel("Paste notes")
       .fill("Public example for cancellation.");
     await tab.getByRole("button", { name: "Continue", exact: true }).click();
-    await tab.getByLabel("How to create").selectOption("ai");
     await tab
       .getByRole("textbox", { name: "Instructions" })
       .fill("Delay fixture");
     await tab.getByRole("button", { name: "Continue", exact: true }).click();
-    await tab.getByLabel(/I confirm/).check();
+    await tab.getByLabel(/I approve submitting/).check();
   }
-  await page.getByText("Generate with Gemini").click();
+  await page.getByRole("button", { name: "Generate", exact: true }).click();
   await expect(page.getByText("Cancel generation")).toBeVisible();
-  await second.getByText("Generate with Gemini").click();
+  await second.getByRole("button", { name: "Generate", exact: true }).click();
   await expect(second.getByText(/already in progress/)).toBeVisible();
   await page.getByText("Cancel generation").click();
   await expect(page.getByText("Generation cancelled.")).toBeVisible();
@@ -423,22 +411,18 @@ test("monthly exhaustion blocks submission while saved guides remain readable", 
     }),
   );
   await start(page);
-  await page.getByLabel("Paste notes").fill("Fictional sunlight.");
-  await reviewMaterials(page);
-  await page.getByText("Create on this device").click();
-  await page.getByText("Back to library").click();
-  await page.getByRole("button", { name: "Create study guide" }).click();
+  await page.getByRole("button", { name: "Back to library" }).click();
+  await seed(page);
+  await resume(page);
   await page.getByLabel("Paste notes").fill("Synthetic rainfall.");
-  await reviewMaterials(page, true);
+  await reviewMaterials(page);
   await expect(
     page.getByRole("status").filter({ hasText: /Monthly limit reached/ }),
   ).toBeVisible();
-  await page.getByLabel(/I confirm/).check();
-  await expect(page.getByText("Generate with Gemini")).toBeDisabled();
+  await page.getByLabel(/I approve submitting/).check();
+  await expect(page.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
   await page.getByText("Back to workspace").click();
-  await page.getByRole("button", { name: "Study guide", exact: true }).click();
+  await page.getByRole("button", { name: "Forest ecology", exact: true }).click();
   await page.getByText("Citations").click();
-  await expect(
-    page.getByText("Fictional sunlight.", { exact: true }).first(),
-  ).toBeVisible();
+  await expect(page.getByText("Saplings tolerate shade.", { exact: true })).toBeVisible();
 });

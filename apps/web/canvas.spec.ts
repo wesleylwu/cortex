@@ -96,29 +96,26 @@ test("Canvas selection stays local through review and quick creation", async ({
       site.getByRole("textbox", { name: "Instructions" }),
     ).toHaveValue("Compare trees");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(site.getByText("Create on this device")).toBeDisabled();
+    await expect(site.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
     await site.getByLabel(/Accept omissions/).check();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByLabel("Paste notes").fill("More trees");
     await reviewMaterials(site);
     await expect(site.getByLabel(/Accept omissions/)).not.toBeChecked();
-    await site.getByRole("button", { name: "Back", exact: true }).click();
-    await site.getByLabel("How to create").selectOption("ai");
-    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site.getByLabel(/Accept omissions/).check();
-    await site.getByLabel(/I confirm/).check();
+    await site.getByLabel(/I approve submitting/).check();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site
       .getByRole("textbox", { name: "Instructions" })
       .fill("Delay fixture");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(site.getByLabel(/I confirm/)).not.toBeChecked();
-    await expect(site.getByText("Generate with Gemini")).toBeDisabled();
+    await expect(site.getByLabel(/I approve submitting/)).not.toBeChecked();
+    await expect(site.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
     expect(submissions).toEqual([]);
     await site.getByLabel(/Accept omissions/).check();
-    await site.getByLabel(/I confirm/).check();
-    await site.getByText("Generate with Gemini").click();
+    await site.getByLabel(/I approve submitting/).check();
+    await site.getByRole("button", { name: "Generate", exact: true }).click();
     await site.getByText("Cancel generation").click();
     await expect(site.getByText("Generation cancelled.")).toBeVisible();
     await site.getByRole("button", { name: "Back", exact: true }).click();
@@ -130,8 +127,8 @@ test("Canvas selection stays local through review and quick creation", async ({
       .fill("Focus on light");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site.getByLabel(/Accept omissions/).check();
-    await site.getByLabel(/I confirm/).check();
-    await site.getByText("Generate with Gemini").click();
+    await site.getByLabel(/I approve submitting/).check();
+    await site.getByRole("button", { name: "Generate", exact: true }).click();
     await expect(site.getByText("Citations")).toBeVisible();
     await expect(
       site.getByRole("heading", { name: "Edited selection" }),

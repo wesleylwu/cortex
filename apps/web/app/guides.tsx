@@ -88,5 +88,3 @@ export function GuideCard({
     </article>
   );
 }
-
-export const guideTabs = ["Recent", "Favorites"];

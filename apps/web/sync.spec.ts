@@ -52,7 +52,7 @@ test("a second profile merges offline edits and cannot restore a permanently del
   test.setTimeout(90000);
   await login(page);
   await seed(page, pilots.sync);
-  await page.getByLabel("Theme").selectOption("dark");
+  await page.getByRole("button", { name: "Dark mode" }).click();
   await page.getByText("Forest ecology").click();
   await page
     .getByLabel("Study progress for Canopy gaps")
@@ -63,7 +63,7 @@ test("a second profile merges offline edits and cannot restore a permanently del
   try {
     await login(other);
     await expect(other.getByText("Forest ecology")).toBeVisible();
-    await expect(other.getByLabel("Theme")).toHaveValue("dark");
+    await expect(other.getByRole("button", { name: "Light mode" })).toBeVisible();
     await other.getByText("Forest ecology").click();
     await expect(
       other.getByLabel("Study progress for Canopy gaps"),
@@ -148,11 +148,11 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await page.getByLabel("Instructions").fill("private instructions");
     await other.getByText("Create study guide", { exact: true }).click();
     await expect(other.getByLabel("Paste notes")).toHaveValue("");
-    await other.getByLabel("Paste notes").fill("Example");
+    await other.getByLabel("Paste notes").fill("Example notes");
     await other.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(other.getByLabel("Instructions")).toHaveValue("");
     await other.getByRole("button", { name: "Back", exact: true }).click();
-    await expect(other.getByLabel("Paste notes")).toHaveValue("Example");
+    await expect(other.getByLabel("Paste notes")).toHaveValue("Example notes");
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page
       .getByRole("dialog")
@@ -235,7 +235,7 @@ test("deleting before the first upload is acknowledged survives reconnect", asyn
   expect((await result.json()).library.guides).toHaveLength(1);
 });
 
-test("on-device guides stay private during successful sync", async ({
+test("offline drafts stay private during successful sync", async ({
   page,
 }) => {
   await login(page, "private");
@@ -272,7 +272,11 @@ test("on-device guides stay private during successful sync", async ({
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("A private canopy survey.");
   await reviewMaterials(page);
-  await page.getByText("Create on this device").click();
+  await expect(page.getByText("Reconnect to generate a guide.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  await back.click();
+  await back.click();
   await page.getByText("Back to library").click();
   const synced = page.waitForResponse(
     (r) =>
@@ -281,14 +285,11 @@ test("on-device guides stay private during successful sync", async ({
       r.request().postData()?.includes("dark") === true &&
       r.ok(),
   );
-  await page.getByLabel("Theme").selectOption("dark");
+  await page.getByRole("button", { name: "Dark mode" }).click();
   await page.context().setOffline(false);
   await synced;
   expect(uploads.join("")).not.toContain("private canopy");
   await page.reload();
-  await page.getByText("Study guide", { exact: true }).click();
-  await page.getByText("Citations").click();
-  await expect(
-    page.getByText("A private canopy survey.", { exact: true }).first(),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Create study guide" }).click();
+  await expect(page.getByLabel("Paste notes")).toHaveValue("A private canopy survey.");
 });
