@@ -33,8 +33,6 @@ export async function seed(page: Page, owner = pilots.ada) {
     const guide: SavedGuide = {
       id: "a",
       title: "Forest ecology",
-      course: "BIO",
-      term: "Fall",
       created: Date.parse("2026-10-01T12:00Z"),
       progress: 42,
       versions: [
@@ -69,8 +67,6 @@ export async function seed(page: Page, owner = pilots.ada) {
       ...guide,
       id: "b",
       title: "Dynamics",
-      course: "PHY",
-      term: "Winter",
       created: Date.parse("2026-12-01T12:00Z"),
       versions: [{ content: "Acceleration", citations: [] }],
     });

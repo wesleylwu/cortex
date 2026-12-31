@@ -513,7 +513,7 @@ nav i {
 .personal nav[hidden] {
   display: none;
 }
-.personal aside h2 {
+.sidebar-folders h2 {
   margin: 0;
   padding-left: 10px;
   font-size: 12px;
@@ -521,8 +521,9 @@ nav i {
   letter-spacing: 0.1em;
   color: var(--muted);
 }
-.personal aside button {
-  padding: 5px;
+.sidebar-folders button {
+  width: 100%;
+  text-align: left;
 }
 .personal .toolbar label:last-child {
   width: auto;
@@ -573,9 +574,6 @@ nav i {
   border: 1px solid var(--line);
   border-radius: 16px;
 }
-.course-card > button:focus-visible {
-  outline-offset: -4px;
-}
 article header button:enabled:hover {
   color: #94232b;
 }
@@ -594,15 +592,33 @@ article header button:focus-visible {
     padding-right: 0;
   }
 }
-.course-card > button {
-  display: grid;
-}
-.course-card header button,
-.actions button,
-.personal aside button[aria-haspopup] {
+.actions button {
   min-width: 40px;
   min-height: 40px;
   justify-content: center;
+}
+.folder-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  padding: 4px;
+}
+.folder-card > button:first-child {
+  display: grid;
+  min-height: 88px;
+  padding: 12px;
+  border-radius: 12px;
+}
+.folder-card > button:last-child {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+.folder-card[data-drop-target="true"],
+.sidebar-folders button[data-drop-target="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--active);
 }
 .guide-list .actions {
   color: var(--muted);

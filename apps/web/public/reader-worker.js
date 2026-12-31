@@ -7,7 +7,7 @@ self.addEventListener("fetch", (event) => {
   const shell =
     request.mode === "navigate" &&
     ((url.pathname === "/account" && !url.search) ||
-      /^\/(home|library|create|courses(\/[^/]+)?|guides\/[^/]+)$/.test(
+      /^\/(home|library|create|(courses|folders)(\/[^/]+)?|guides\/[^/]+)$/.test(
         url.pathname,
       ));
   const asset =

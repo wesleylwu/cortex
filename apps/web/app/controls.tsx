@@ -9,7 +9,7 @@ export function ViewTabs({
   options: string[];
   value: string;
   change: (value: string) => void;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
     <div className="tabs flex-wrap">

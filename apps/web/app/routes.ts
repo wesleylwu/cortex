@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 const destination = "cortex-destination";
 const valid =
-  /^\/(?:home|library|create|courses(?:\/[^/?#]+)?|guides\/[^/?#]+)(?:\?[^#]*)?$/;
+  /^\/(?:home|library|create|(?:courses|folders)(?:\/[^/?#]+)?|guides\/[^/?#]+)(?:\?[^#]*)?$/;
 
 // A magic link may open in a fresh tab. Match the browser-wide PKCE flow.
 const authTarget = "cortex-auth-destination";

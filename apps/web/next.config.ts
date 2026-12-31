@@ -9,6 +9,7 @@ export default {
       "/library",
       "/courses",
       "/courses/:id",
+      "/folders/:id",
       "/create",
       "/guides/:id",
     ].map((source) => ({ source, destination: "/account" }));

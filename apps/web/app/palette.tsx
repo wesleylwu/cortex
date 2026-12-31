@@ -7,13 +7,13 @@ type Choice = { label: string; run: () => void };
 
 export function Palette({
   guides,
-  courses,
+  folders,
   go,
   open,
   setOpen,
 }: {
   guides: Choice[];
-  courses: Choice[];
+  folders: Choice[];
   go: (action: (typeof commands)[number]) => void;
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -26,7 +26,7 @@ export function Palette({
       ...item,
       kind: term ? "Guide" : "Recent guide",
     })),
-    ...courses.map((item) => ({ ...item, kind: "Course" })),
+    ...folders.map((item) => ({ ...item, kind: "Folder" })),
     ...commands.map((label) => ({
       label,
       kind: "Action",
@@ -65,14 +65,14 @@ export function Palette({
             autoFocus
             type="search"
             role="combobox"
-            aria-label="Guides, courses and actions"
+            aria-label="Guides, folders and actions"
             aria-expanded="true"
             aria-controls="matches"
             aria-autocomplete="list"
             aria-activedescendant={
               options.length ? "result-" + active : undefined
             }
-            placeholder="Find a guide, course or action"
+            placeholder="Find a guide, folder or action"
             value={query}
             onChange={(e) => {
               search(e.target.value);
