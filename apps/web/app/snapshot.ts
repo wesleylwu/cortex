@@ -1,4 +1,12 @@
-import type { Course, SavedGuide } from "./library-store";
+import type { SavedGuide } from "./library-store";
+import {
+  clearMissingFolder,
+  migrateCourses,
+  uniqueFolderNames,
+  type Folder,
+  type LegacyCourse,
+  type LegacyGuide,
+} from "./library-folders";
 import type { Settings } from "../../extension/canvas/panel";
 export const retentionDays = 30;
 export const expiryCutoff = () => Date.now() - retentionDays * 86400000;
@@ -9,14 +17,29 @@ export type Preference =
 export type Snapshot = {
   preferences: Preference[];
   guides: SavedGuide[];
-  courses: Course[];
+  folders: Folder[];
+  deletedFolders: string[];
   deleted: string[];
   settings: Preset[];
 };
+export type LibraryBackup =
+  | Snapshot
+  | (Omit<Snapshot, "folders" | "deletedFolders" | "guides"> & {
+      courses: LegacyCourse[];
+      guides: LegacyGuide[];
+    });
+
+export function upgradeBackup(backup: LibraryBackup): Snapshot {
+  if ("folders" in backup) return backup;
+  const { courses, guides, ...rest } = backup;
+  return { ...rest, ...migrateCourses(courses, guides), deletedFolders: [] };
+}
+
 export const empty: Snapshot = {
   preferences: [],
   guides: [],
-  courses: [],
+  folders: [],
+  deletedFolders: [],
   deleted: [],
   settings: [],
 };
@@ -101,10 +124,12 @@ function records<T extends { id: string }>(
   return [...rows.values()];
 }
 export function reconcile(
-  base: Snapshot,
+  original: LibraryBackup,
   local: Snapshot,
-  remote: Snapshot,
+  backup: LibraryBackup,
 ): Snapshot {
+  const base = upgradeBackup(original);
+  const remote = upgradeBackup(backup);
   const deleted = new Set([...remote.deleted, ...local.deleted]);
   const present = new Set(local.guides.map((g) => g.id));
   for (const g of base.guides) if (!present.has(g.id)) deleted.add(g.id);
@@ -114,19 +139,16 @@ export function reconcile(
     remote.guides,
     combine,
   ).filter((g) => !deleted.has(g.id));
-  const courses = records(base.courses, local.courses, remote.courses, fields);
-  const canvas = new Map<string, string>();
-  const unique = courses.filter((c) => {
-    if (!c.canvas) return true;
-    const key = JSON.stringify([c.canvas.origin, c.canvas.courseId, c.term]);
-    const existing = canvas.get(key);
-    if (!existing) {
-      canvas.set(key, c.id);
-      return true;
-    }
-    for (const g of guides) if (g.courseId === c.id) g.courseId = existing;
-    return false;
-  });
+  const deletedFolders = new Set([
+    ...remote.deletedFolders,
+    ...local.deletedFolders,
+  ]);
+  const folders = uniqueFolderNames(
+    records(base.folders, local.folders, remote.folders, fields).filter(
+      (folder) => !deletedFolders.has(folder.id),
+    ),
+  );
+  const available = new Set(folders.map(({ id }) => id));
   return {
     preferences: records(
       base.preferences,
@@ -134,8 +156,9 @@ export function reconcile(
       remote.preferences,
       fields,
     ),
-    guides,
-    courses: unique,
+    guides: guides.map((guide) => clearMissingFolder(guide, available)),
+    folders,
+    deletedFolders: [...deletedFolders],
     deleted: [...deleted],
     settings: records(base.settings, local.settings, remote.settings, fields),
   };

@@ -4,7 +4,6 @@ import { PanelLeftClose } from "lucide-react";
 export const commands = [
   "Home",
   "Library",
-  "Courses",
   "Favorites",
   "Recent",
   "Trash",

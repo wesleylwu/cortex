@@ -4,12 +4,12 @@ import {
   type AccountPanel,
 } from "./settings-dialog";
 import {
-  Archive,
   BookOpen,
   Clock,
   House,
   LibraryBig,
   FolderOpen,
+  FolderPlus,
   ListFilter,
   PanelLeftOpen,
   Plus,
@@ -29,13 +29,15 @@ import { EmptyFolder, GuideSkeleton, Notice } from "./status";
 import { retentionDays, type Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
-import { Courses, courseLabel } from "./courses";
-import type { Course } from "./library-store";
+import { FolderCard, folderDrop, guideDragType } from "./folder-card";
+import type { Folder } from "./library-folders";
 import { commands, SidebarBrand, useSidebar } from "./navigation";
 import { useEffect, useState, useRef } from "react";
 import { liveQuery } from "dexie";
 import {
   applyGuideAction,
+  deleteFolder,
+  saveFolder,
   purgeExpired,
   type Action,
   openLibrary,
@@ -45,10 +47,8 @@ import {
 const destinations = [
   ["Home", House],
   ["Library", LibraryBig],
-  ["Courses", FolderOpen],
   ["Recent", Clock],
   ["Favorites", Star],
-  ["Archived", Archive],
   ["Trash", Trash2],
 ] as const;
 
@@ -99,7 +99,7 @@ export function Library({
       window.removeEventListener("popstate", back, true);
     };
   }, [canvas, creating]);
-  async function leaveCreator(next = () => select("")) {
+  async function leaveCreator(next = backFromCreator) {
     if (
       canvas &&
       !(await confirmAction({
@@ -112,22 +112,22 @@ export function Library({
     next();
   }
   const selected = section === "guides" ? id : "";
-  const courseId = section === "courses" ? id : "";
-  const directory = section === "courses" && !id;
+  const folderId = section === "folders" || section === "courses" ? id : "";
   const [palette, showPalette] = useState(false);
   function select(id: string) {
     visit(id ? "/guides/" + encodeURIComponent(id) : "/library");
   }
-  function chooseCourse(course: Course) {
+  function chooseFolder(folder: Folder) {
     closeOnPhone();
     filter(empty);
-    visit("/courses/" + encodeURIComponent(course.id));
+    visit("/folders/" + encodeURIComponent(folder.id));
   }
   const [snapshot, setItems] = useState<{
+    independentDraftCourse?: string;
     theme?: Preference;
     guide?: Preference;
     items: SavedGuide[];
-    courses: Course[];
+    folders: Folder[];
   }>();
   const theme =
     snapshot?.theme?.id === "theme" ? snapshot.theme.value : "light";
@@ -139,32 +139,23 @@ export function Library({
       delete document.documentElement.dataset.theme;
     };
   }, [theme]);
-  const courses = snapshot?.courses ?? [];
-  const byId = new Map(courses.map((c) => [c.id, c]));
-  const items = snapshot?.items.map((g) => {
-    const c = byId.get(g.courseId!);
-    return {
-      ...g,
-      course: c?.name ?? g.course,
-      term: c?.term ?? g.term,
-      archived: c?.archived,
-      color: c?.color,
-    };
-  });
+  const folders = snapshot?.folders ?? [];
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const folder = byId.get(folderId);
+  const creationFolderId = params.get("folder") ?? params.get("course");
+  const creationFolder = canvas ? undefined : byId.get(creationFolderId ?? "");
+  function backFromCreator() {
+    if (creationFolder) chooseFolder(creationFolder);
+    else select("");
+  }
+  const items = snapshot?.items;
   const recent = (g: SavedGuide) => g.opened ?? g.created;
-  const activity = new Map<string, { last: number; count: number }>();
-  for (const g of items ?? [])
-    if (g.trashed === undefined && g.courseId)
-      activity.set(g.courseId, {
-        last: Math.max(activity.get(g.courseId)?.last ?? 0, recent(g)),
-        count: (activity.get(g.courseId)?.count ?? 0) + 1,
-      });
-  const ranked = [...courses].sort(
-    (a, b) =>
-      Number(!!a.archived) - Number(!!b.archived) ||
-      (activity.get(b.id)?.last ?? 0) - (activity.get(a.id)?.last ?? 0) ||
-      a.name.localeCompare(b.name),
-  );
+  const counts = new Map<string, number>();
+  for (const guide of items ?? []) {
+    if (guide.trashed === undefined && guide.folderId)
+      counts.set(guide.folderId, (counts.get(guide.folderId) ?? 0) + 1);
+  }
+  const ranked = [...folders].sort((a, b) => a.name.localeCompare(b.name));
   const [error, setError] = useState("");
   const view =
     section === "library"
@@ -174,7 +165,7 @@ export function Library({
 
   useEffect(() => {
     const library = openLibrary(owner);
-    const { db, guides, courses, preferences } = library;
+    const { db, guides, folders, preferences, local } = library;
     let active = true;
     const purge = () =>
       purgeExpired(library).catch(
@@ -183,11 +174,12 @@ export function Library({
     purge();
     const timer = setInterval(purge, 60000);
     const subscription = liveQuery(() =>
-      db.transaction("r", guides, courses, preferences, async () => ({
+      db.transaction("r", guides, folders, preferences, local, async () => ({
+        independentDraftCourse: await local.get("independentDraftCourse"),
         theme: await preferences.get("theme"),
         guide: await preferences.get("guide"),
         items: await guides.toArray(),
-        courses: await courses.toArray(),
+        folders: await folders.toArray(),
       })),
     ).subscribe({
       next: setItems,
@@ -203,16 +195,9 @@ export function Library({
       db.close();
     };
   }, [owner, trash]);
-  const course = byId.get(courseId);
-
   const tab =
-    section === "home" || section === "account"
-      ? "Home"
-      : directory
-        ? "Courses"
-        : course?.archived
-          ? "Archived"
-          : (view ?? "Library");
+    section === "home" || section === "account" ? "Home" : (view ?? "Library");
+  const libraryRoot = tab === "Library" && !folderId;
   const home = tab === "Home";
   const activityView = home || tab === "Recent";
 
@@ -226,7 +211,7 @@ export function Library({
   }, [undo]);
   async function handleGuideAction(
     g: SavedGuide,
-    action: Action | { courseId: string },
+    action: Action | { folderId?: string },
   ) {
     if (
       action === "Delete permanently" &&
@@ -257,53 +242,73 @@ export function Library({
       setError("Could not save changes. Check browser storage and try again.");
     }
   }
-  const empty = { query: "", course: "", term: "", from: "", to: "" };
-  const scope = section + "/" + (courseId || view || "");
+  async function editFolder(folder?: Folder) {
+    const name = await requestText({
+      title: folder ? "Rename folder" : "New folder",
+      field: "Folder name",
+      initial: folder?.name,
+      submit: folder ? "Save" : "Create folder",
+    });
+    if (!name) return;
+    setError("");
+    try {
+      await saveFolder(owner, name, folder?.id);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Could not save folder.",
+      );
+    }
+  }
+  async function removeFolder(folder: Folder) {
+    if (
+      !(await confirmAction({
+        title: "Delete folder?",
+        warning: "Guides in " + folder.name + " will move to the Library.",
+        submit: "Delete folder",
+      }))
+    )
+      return;
+    setError("");
+    try {
+      await deleteFolder(owner, folder.id);
+      if (folderId === folder.id) visit("/library");
+    } catch {
+      setError("Could not delete folder. Try again.");
+    }
+  }
+  function dropGuide(id: string, folderId: string) {
+    const guide = items?.find((item) => item.id === id);
+    if (guide && guide.folderId !== folderId && guide.trashed === undefined)
+      void handleGuideAction(guide, { folderId });
+  }
+  const empty = { query: "", from: "", to: "" };
+  const scope = section + "/" + (folderId || view || "");
   const [savedFilters, setFilters] = useState({ scope, values: empty });
   const local = savedFilters.scope === scope ? savedFilters.values : empty;
   function filter(values: typeof empty) {
     setFilters({ scope, values });
   }
-  function changeFilter(key: "course" | "term", value: string) {
-    if (key === "course" && !trash) {
-      const next = byId.get(value);
-      if (courseId || (next && !!next.archived !== (tab === "Archived"))) {
-        setFilters({
-          scope: next ? "courses/" + next.id : "library/",
-          values: { ...local, course: "" },
-        });
-        visit(next ? "/courses/" + encodeURIComponent(next.id) : "/library");
-        return;
-      }
-    }
-    filter({ ...local, [key]: value });
-  }
-  const filters = { ...local, course: courseId || local.course };
-  useEffect(() => {
-    if (!snapshot) return;
-    if (filters.term && !snapshot.courses.some((c) => c.term === filters.term))
-      filter({ ...local, term: "" });
-  }, [snapshot, filters.term]);
   const [sort, order] = useState("Newest");
   const [grid, toggleGrid] = useState(false);
-  const query = filters.query.trim().toLowerCase();
+  const query = local.query.trim().toLowerCase();
   const results = (items ?? [])
     .filter((g) => {
       if (
-        (!trash && !!g.archived !== (tab === "Archived")) ||
         trash !== (g.trashed !== undefined) ||
         (tab === "Favorites" && !g.favorite)
       )
         return false;
       const date = new Date(g.created).toLocaleDateString("sv-SE");
       return (
-        (home || !filters.course || filters.course === g.courseId) &&
-        (!filters.term || filters.term === g.term) &&
-        date >= filters.from &&
-        (!filters.to || date <= filters.to) &&
-        [g.title, g.course, ...g.versions.map((v) => v.content)].some((text) =>
-          text.toLowerCase().includes(query),
-        )
+        (!folderId || query || g.folderId === folderId) &&
+        (!libraryRoot || query || !g.folderId) &&
+        date >= local.from &&
+        (!local.to || date <= local.to) &&
+        [
+          g.title,
+          byId.get(g.folderId ?? "")?.name ?? "",
+          ...g.versions.map((v) => v.content),
+        ].some((text) => text.toLowerCase().includes(query))
       );
     })
     .sort((a, b) =>
@@ -328,15 +333,13 @@ export function Library({
     requestAnimationFrame(() => sidebar.current?.focus());
   }
 
-  function navigate(destination: (typeof commands)[number] | "Archived") {
+  function navigate(destination: (typeof commands)[number]) {
     closeOnPhone();
     switch (destination) {
       case "Create study guide":
         visit(
           "/create" +
-            (filters.course
-              ? "?course=" + encodeURIComponent(filters.course)
-              : ""),
+            (folder ? "?folder=" + encodeURIComponent(folder.id) : ""),
         );
         break;
       case "Settings":
@@ -345,13 +348,11 @@ export function Library({
       default:
         filter(empty);
         visit(
-          destination === "Courses"
-            ? "/courses"
-            : destination === "Home"
-              ? "/home"
-              : destination === "Library"
-                ? "/library"
-                : "/library?view=" + encodeURIComponent(destination),
+          destination === "Home"
+            ? "/home"
+            : destination === "Library"
+              ? "/library"
+              : "/library?view=" + encodeURIComponent(destination),
         );
     }
   }
@@ -372,9 +373,9 @@ export function Library({
           label: g.title,
           run: () => void leaveCreator(() => openGuide(g)),
         }))}
-      courses={ranked.map((c) => ({
-        label: courseLabel(c),
-        run: () => void leaveCreator(() => chooseCourse(c)),
+      folders={ranked.map((folder) => ({
+        label: folder.name,
+        run: () => void leaveCreator(() => chooseFolder(folder)),
       }))}
     />
   );
@@ -419,19 +420,21 @@ export function Library({
                 onSubmit={(e) => {
                   e.preventDefault();
                   void handleGuideAction(moving, {
-                    courseId: String(
-                      new FormData(e.currentTarget).get("course"),
-                    ),
+                    folderId:
+                      String(
+                        new FormData(e.currentTarget).get("folder") ?? "",
+                      ) || undefined,
                   });
                   move(undefined);
                 }}
               >
                 <label>
                   Move guide
-                  <select name="course" defaultValue={moving.courseId}>
-                    {ranked.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {courseLabel(c)}
+                  <select name="folder" defaultValue={moving.folderId ?? ""}>
+                    <option value="">Top level of Library</option>
+                    {ranked.map((folder) => (
+                      <option key={folder.id} value={folder.id}>
+                        Folder · {folder.name}
                       </option>
                     ))}
                   </select>
@@ -526,13 +529,13 @@ export function Library({
         {notices}
         {creating ? (
           <Creator
-            key={params.get("course")}
+            key={creationFolderId}
             preferred={preferred}
             canvas={canvas}
             owner={owner}
             generation={generation}
-            courses={courses.filter((c) => !c.archived)}
-            initial={params.get("course") ?? ""}
+            folder={creationFolder}
+            independentDraftCourse={snapshot?.independentDraftCourse}
             close={(id) => {
               if (id) select(id);
               else void leaveCreator();
@@ -565,15 +568,11 @@ export function Library({
   const firstGuide =
     (home || (!view && section === "library")) && !items?.length && !query;
   const hasFilters = Object.values(local).some(Boolean);
-  const homeCourse = home ? local.course : "";
-  const homeGuides = homeCourse
-    ? results.filter((g) => g.courseId === homeCourse)
-    : results;
   const visible = !home
     ? results
     : homeTab === "Recent"
-      ? homeGuides.slice(0, 5)
-      : homeGuides.filter((g) => g.favorite);
+      ? results.slice(0, 5)
+      : results.filter((g) => g.favorite);
   function guideItem(g: (typeof results)[number], card: boolean) {
     const menu = (action: Action, label: string = action) => ({
       label,
@@ -590,7 +589,7 @@ export function Library({
             : [
                 menu("Pin", g.pinned ? "Unpin" : "Pin"),
                 menu("Rename"),
-                { label: "Move", select: () => move(g) },
+                { label: "Move to…", select: () => move(g) },
                 menu("Move to trash"),
               ]
         }
@@ -603,16 +602,28 @@ export function Library({
         key={g.id}
         card={card}
         title={g.title}
+        drag={
+          trash
+            ? undefined
+            : (event) => {
+                event.dataTransfer.setData(guideDragType, g.id);
+                event.dataTransfer.effectAllowed = "move";
+              }
+        }
         open={() => openGuide(g)}
         progress={g.progress}
         actions={actions}
-        color={g.color ?? "#7953cd"}
+        color={byId.get(g.folderId ?? "")?.color ?? "#7953cd"}
         header={
           <>
             <BookOpen />
-            {g.localOnly && "This device only · "}
-            {g.pinned && "Pinned · "}
-            {g.course} · {g.term}
+            {[
+              g.localOnly && "This device only",
+              g.pinned && "Pinned",
+              byId.get(g.folderId ?? "")?.name,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Study guide"}
           </>
         }
         details={
@@ -652,10 +663,7 @@ export function Library({
           Create study guide
         </Button>
         {destinations.map(([destination, Icon]) => {
-          const active =
-            courseId && !course?.archived
-              ? destination === "Courses"
-              : tab === destination;
+          const active = tab === destination && !folderId;
           return (
             <button
               key={destination}
@@ -668,8 +676,23 @@ export function Library({
             </button>
           );
         })}
-        <hr />
-        <Courses owner={owner} courses={ranked} choose={chooseCourse} />
+        {ranked.length > 0 && (
+          <div className="sidebar-folders">
+            <hr />
+            <h2>Folders</h2>
+            {ranked.map((folder) => (
+              <button
+                key={folder.id}
+                aria-current={folderId === folder.id ? "page" : undefined}
+                onClick={() => chooseFolder(folder)}
+                {...folderDrop((id) => dropGuide(id, folder.id))}
+              >
+                <FolderOpen />
+                {folder.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="mt-auto">
           <hr />
@@ -709,8 +732,8 @@ export function Library({
           {notices}
           <small>{syncStatus}</small>
           <h1>
-            {course
-              ? courseLabel(course)
+            {folder
+              ? folder.name
               : home
                 ? name
                   ? "Welcome back, " + name
@@ -735,18 +758,7 @@ export function Library({
               </button>
             </section>
           )}
-          {directory ? (
-            !snapshot ? (
-              <GuideSkeleton />
-            ) : (
-              <Courses
-                activity={activity}
-                owner={owner}
-                courses={ranked}
-                choose={chooseCourse}
-              />
-            )
-          ) : section === "guides" || (courseId && !course) ? (
+          {section === "guides" || (folderId && !folder) ? (
             <div className="empty">
               {snapshot ? (
                 <p>
@@ -760,6 +772,46 @@ export function Library({
             </div>
           ) : (
             <>
+              {snapshot && libraryRoot && !query && (
+                <section aria-label="Folders" className="my-5">
+                  <div className="heading">
+                    <h2>Folders</h2>
+                    <Button variant="secondary" onClick={() => editFolder()}>
+                      <FolderPlus />
+                      New folder
+                    </Button>
+                  </div>
+                  {ranked.length > 0 && (
+                    <div className="cards">
+                      {ranked.map((folder) => (
+                        <FolderCard
+                          key={folder.id}
+                          folder={folder}
+                          count={counts.get(folder.id) ?? 0}
+                          open={() => chooseFolder(folder)}
+                          move={(id) => dropGuide(id, folder.id)}
+                          rename={() => editFolder(folder)}
+                          remove={() => removeFolder(folder)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+              {folder && (
+                <div className="flex gap-3 my-4">
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate("Library")}
+                  >
+                    Back to Library
+                  </Button>
+                  <Button onClick={() => navigate("Create study guide")}>
+                    <Plus />
+                    Create in folder
+                  </Button>
+                </div>
+              )}
               {!home && (
                 <label className="flex gap-2 items-center my-4">
                   <Search />
@@ -768,7 +820,7 @@ export function Library({
                     aria-label="Search library"
                     placeholder="Search library"
                     className="border rounded-xl p-3"
-                    value={filters.query}
+                    value={local.query}
                     onChange={(e) =>
                       filter({ ...local, query: e.target.value })
                     }
@@ -798,25 +850,7 @@ export function Library({
                   options={guideTabs}
                   value={homeTab}
                   change={setHomeTab}
-                >
-                  <select
-                    className="ml-auto"
-                    aria-label="Filter by course"
-                    value={homeCourse}
-                    onChange={(e) =>
-                      filter({ ...local, course: e.target.value })
-                    }
-                  >
-                    <option value="">All courses</option>
-                    {ranked
-                      .filter((c) => !c.archived)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {courseLabel(c)}
-                        </option>
-                      ))}
-                  </select>
-                </ViewTabs>
+                />
               )}
               {!activityView && (
                 <>
@@ -826,51 +860,19 @@ export function Library({
                       Filter
                     </summary>
                     <div className="library-filters flex flex-wrap items-end gap-3">
-                      {(["course", "term"] as const).map((key) => (
-                        <label className="capitalize" key={key}>
-                          {key}
-                          <select
-                            aria-label={key === "course" ? "Course" : "Term"}
-                            value={filters[key]}
-                            onChange={(e) => changeFilter(key, e.target.value)}
-                          >
-                            <option value="">All {key}s</option>
-                            {key === "course"
-                              ? ranked.map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {courses.filter((o) => o.name === c.name)
-                                      .length > 1
-                                      ? courseLabel(c)
-                                      : c.name}
-                                  </option>
-                                ))
-                              : [...new Set(courses.map((c) => c.term))]
-                                  .sort()
-                                  .map((value) => (
-                                    <option key={value}>{value}</option>
-                                  ))}
-                          </select>
-                        </label>
-                      ))}
                       {(["from", "to"] as const).map((key) => (
                         <label key={key}>
                           Created {key}
                           <input
                             type="date"
-                            value={filters[key]}
+                            value={local[key]}
                             onChange={(e) =>
                               filter({ ...local, [key]: e.target.value })
                             }
                           />
                         </label>
                       ))}
-                      <button
-                        className="link"
-                        onClick={() => {
-                          filter(empty);
-                          if (courseId) visit("/library");
-                        }}
-                      >
+                      <button className="link" onClick={() => filter(empty)}>
                         Clear filters
                       </button>
                     </div>
@@ -915,13 +917,17 @@ export function Library({
                           ? "No matching guides"
                           : trash && !items.some((g) => g.trashed !== undefined)
                             ? "Trash is empty"
-                            : !items.length
-                              ? "No saved guides yet"
-                              : home && results.length
-                                ? homeTab === "Favorites"
-                                  ? "Star a guide to save it here."
-                                  : "Start reading to see progress here."
-                                : "No matching guides"}
+                            : folder
+                              ? "This folder is empty"
+                              : libraryRoot && items.length
+                                ? "No guides filed directly in the Library"
+                                : !items.length
+                                  ? "No saved guides yet"
+                                  : home && results.length
+                                    ? homeTab === "Favorites"
+                                      ? "Star a guide to save it here."
+                                      : "Start reading to see progress here."
+                                    : "No matching guides"}
                       </p>
                       {hasFilters ? (
                         <button className="link" onClick={() => filter(empty)}>
@@ -936,7 +942,6 @@ export function Library({
                         </button>
                       ) : home ||
                         tab === "Library" ||
-                        (course && !course.archived) ||
                         (!items.length && !trash) ? (
                         <button
                           className="link"

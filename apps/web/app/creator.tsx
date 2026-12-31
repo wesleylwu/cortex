@@ -22,14 +22,9 @@ import {
   reviewSelection,
   type SelectedPassage,
 } from "../../extension/components/selection-review";
-import {
-  defaultColor,
-  openLibrary,
-  saveGuide,
-  type Course,
-} from "./library-store";
+import { openLibrary, saveGuide } from "./library-store";
+import type { CanvasCourse, Folder, LegacyCourse } from "./library-folders";
 import { FileText, Upload, Check } from "lucide-react";
-import { Courses, courseLabel } from "./courses";
 import { Button } from "./button";
 
 type Draft = {
@@ -41,8 +36,8 @@ type Draft = {
   settings: Settings;
   title: string;
 };
-function draftKey(owner: string, courseId?: string) {
-  return JSON.stringify(["creation", owner, courseId]);
+function draftKey(owner: string, folderId?: string) {
+  return JSON.stringify(["creation", owner, folderId]);
 }
 export function privateDraftKeys(owner: string) {
   const prefix = JSON.stringify(["creation", owner]).slice(0, -1) + ",";
@@ -71,7 +66,7 @@ function simplifySettings(settings: Settings): Settings {
 
 export type CanvasDraft = {
   id: string;
-  course: Course;
+  canvas: CanvasCourse;
   draft: Draft;
   results: Record<string, ResourceReview>;
 };
@@ -94,13 +89,7 @@ export async function prepareCanvas(data: Transfer): Promise<CanvasDraft> {
   );
   return {
     id: crypto.randomUUID(),
-    course: {
-      id: "",
-      name: "UCR · " + data.courseId,
-      term: "Canvas",
-      color: defaultColor,
-      canvas: { origin: "https://elearn.ucr.edu", courseId: data.courseId },
-    },
+    canvas: { origin: "https://elearn.ucr.edu", courseId: data.courseId },
     draft: {
       files,
       settings: data.settings,
@@ -129,7 +118,7 @@ function documentsFor(
 }
 export async function quickOutline(
   owner: string,
-  { id, course, draft, results }: CanvasDraft,
+  { id, canvas, draft, results }: CanvasDraft,
 ) {
   const { parts, canCreate } = reviewSelection(
     documentsFor(draft.files, results),
@@ -138,56 +127,29 @@ export async function quickOutline(
   if (!canCreate(true)) throw Error();
   await storeGuide(
     owner,
-    { id, course, draft, parts, created: Date.now(), storageKey: "" },
+    { id, canvas, draft, parts, created: Date.now() },
     outline(parts, draft.settings),
     false,
   );
 }
 
-type Props = {
-  preferred?: Preset["value"];
-  canvas?: CanvasDraft;
-  owner: string;
-  generation?: ReturnType<typeof useGeneration>;
-  courses: Course[];
-  initial: string;
-  close: (id?: string) => void;
-};
-export function Creator(props: Props) {
-  const { courses, initial } = props;
-  const independent = courses.find(
-    (c) => !c.canvas && c.name === "Independent study" && c.term === "Personal",
-  );
-  const [revision, remount] = useState(0);
-  const [selected, select] = useState(
-    courses.find((c) => c.id === initial)?.id ?? independent?.id ?? "",
-  );
-  const course =
-    props.canvas?.course ??
-    (selected ? courses.find((c) => c.id === selected) : independent);
-  return (
-    <Editor
-      key={revision}
-      {...props}
-      initialCourse={course}
-      select={(id) => {
-        select(id);
-        remount((n) => n + 1);
-      }}
-    />
-  );
-}
-
-function Editor({
+export function Creator({
   preferred,
   canvas,
   owner,
   generation,
   close,
-  courses,
-  initialCourse,
-  select,
-}: Props & { initialCourse?: Course; select: (id: string) => void }) {
+  folder,
+  independentDraftCourse,
+}: {
+  preferred?: Preset["value"];
+  canvas?: CanvasDraft;
+  owner: string;
+  generation?: ReturnType<typeof useGeneration>;
+  folder?: Folder;
+  independentDraftCourse?: string;
+  close: (id?: string) => void;
+}) {
   const preview = !generation;
   const waiting = generation?.waiting;
   useEffect(
@@ -196,9 +158,13 @@ function Editor({
     },
     [waiting],
   );
-  const [created, setCreated] = useState<Course>();
-  const course = created ?? initialCourse;
-  const storageKey = draftKey(owner, course?.id);
+  const [storageKey] = useState(() => {
+    if (!folder && independentDraftCourse) {
+      const previous = draftKey(owner, independentDraftCourse);
+      if (localStorage.getItem(previous) !== null) return previous;
+    }
+    return draftKey(owner, folder?.id);
+  });
   const [draft, set] = useState<Draft>(() =>
     preview
       ? {
@@ -296,14 +262,14 @@ function Editor({
       run(false);
     }
   }
-  function edit(change: Partial<Draft>, key = storageKey) {
+  function edit(change: Partial<Draft>) {
     dispatchApproval({ type: "review-changed" });
     const next = { ...draft, ...change };
     set(next);
     fail("");
     try {
       if (canvas || preview) return;
-      localStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem(storageKey, JSON.stringify(next));
       setSaved(true);
       resume(false);
     } catch {
@@ -341,9 +307,9 @@ function Editor({
       const job = {
         id: crypto.randomUUID(),
         draft,
-        course,
+        folderId: folder?.id,
+        canvas: canvas?.canvas,
         parts,
-        storageKey,
         created: Date.now(),
       };
       if (ai) {
@@ -419,46 +385,7 @@ function Editor({
       </div>
       {step === 0 && (
         <>
-          {canvas ? (
-            <p>{courseLabel(canvas.course)}</p>
-          ) : (
-            <div className="flex flex-wrap gap-3 items-end">
-              <label className="min-w-0 grow">
-                Course
-                <select
-                  disabled={preview}
-                  value={course?.id ?? ""}
-                  onChange={(e) => {
-                    setCreated(undefined);
-                    select(e.target.value);
-                  }}
-                >
-                  {!courses.some(
-                    (c) =>
-                      c.name === "Independent study" &&
-                      c.term === "Personal" &&
-                      !c.canvas,
-                  ) && <option value="">Independent study</option>}
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {courseLabel(c)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!preview && (
-                <Courses
-                  inline
-                  courses={courses}
-                  owner={owner}
-                  choose={(c) => {
-                    setCreated(c);
-                    edit({}, draftKey(owner, c.id));
-                  }}
-                />
-              )}
-            </div>
-          )}
+          {folder && <p>Folder · {folder.name}</p>}
           <label>
             Guide title{" "}
             <input
@@ -636,7 +563,7 @@ function Editor({
         <>
           <section className="review">
             <h3>{title}</h3>
-            <p>{course ? courseLabel(course) : "Independent study"}</p>
+            {folder && <p>Folder · {folder.name}</p>}
             <p>
               {settings.template} · {ai ? "Gemini" : "On this device"}
             </p>
@@ -794,9 +721,11 @@ function Editor({
 type Job = {
   id: string;
   draft: Draft;
-  course?: Course;
+  folderId?: string;
+  canvas?: CanvasCourse;
+  // A pending job may have been submitted before folders were introduced.
+  course?: LegacyCourse;
   parts: SelectedPassage[];
-  storageKey: string;
   created: number;
 };
 
@@ -806,7 +735,7 @@ async function storeGuide(
   sections: ReturnType<typeof outline>,
   ai: boolean,
 ) {
-  const { id, draft, course, storageKey } = job;
+  const { id, draft, course } = job;
   const { notes, title, files } = draft;
   const notesHash = await fingerprint(new TextEncoder().encode(notes.trim()));
 
@@ -823,14 +752,12 @@ async function storeGuide(
       .filter(Boolean)
       .join("\n"),
   );
-  const assigned = await saveGuide(owner, {
+  await saveGuide(owner, {
     localOnly: !ai,
     id,
     title: title.trim(),
-    courseId: course?.id || undefined,
-    canvas: course?.canvas,
-    course: course?.name ?? "Independent study",
-    term: course?.term ?? "Personal",
+    folderId: job.folderId ?? (course?.id || undefined),
+    canvas: job.canvas ?? course?.canvas,
     created: job.created,
     progress: 0,
     versions: [
@@ -859,18 +786,6 @@ async function storeGuide(
       },
     ],
   });
-  if (!course) {
-    // The student may have edited the draft while generation ran.
-    const latest = localStorage.getItem(storageKey);
-    const key = draftKey(owner, assigned);
-    try {
-      if (!latest || localStorage.getItem(key) !== null) return;
-      localStorage.setItem(key, latest);
-      localStorage.removeItem(storageKey);
-    } catch {
-      // Keep the original draft if storage is full.
-    }
-  }
 }
 
 type Usage = {

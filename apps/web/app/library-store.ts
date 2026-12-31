@@ -1,6 +1,15 @@
-import type { Preference, Preset, Snapshot } from "./snapshot";
+import type { LibraryBackup, Preference, Preset } from "./snapshot";
 import { expiryCutoff } from "./snapshot";
 import Dexie from "dexie";
+import {
+  folderNameKey,
+  isIndependentCourse,
+  migrateCourses,
+  type CanvasCourse,
+  type Folder,
+  type LegacyCourse,
+  type LegacyGuide,
+} from "./library-folders";
 
 type Citation = {
   sourceId: string;
@@ -24,17 +33,14 @@ export type Version = {
   sections?: string[];
   citations: Citation[];
 };
-type CanvasCourse = { origin: string; courseId: string };
 export type SavedGuide = {
   localOnly?: boolean;
   canvas?: CanvasCourse;
   id: string;
   title: string;
-  courseId?: string;
+  folderId?: string;
   opened?: number;
   readingVersion?: number;
-  course: string;
-  term: string;
   created: number;
   progress: number;
   favorite?: boolean;
@@ -43,19 +49,9 @@ export type SavedGuide = {
   versions: [Version, ...Version[]];
 };
 
-export type Course = {
-  id: string;
-  name: string;
-  term: string;
-  color: string;
-  archived?: boolean;
-  canvas?: CanvasCourse;
-};
-export const defaultColor = "#7664ba";
-
-export function courseColor(index: number) {
+function folderColor(index: number) {
   const colors = [
-    defaultColor,
+    "#7664ba",
     "#198467",
     "#b37215",
     "#427ab8",
@@ -66,8 +62,8 @@ export function courseColor(index: number) {
 }
 
 async function assignCourse(
-  courses: Dexie.Table<Course, string>,
-  guide: SavedGuide,
+  courses: Dexie.Table<LegacyCourse, string>,
+  guide: LegacyGuide & { course: string; term: string },
 ) {
   if (guide.canvas && !guide.courseId) {
     const { origin, courseId } = guide.canvas;
@@ -84,7 +80,7 @@ async function assignCourse(
         id: crypto.randomUUID(),
         name: guide.course,
         term: guide.term,
-        color: courseColor(await courses.count()),
+        color: folderColor(await courses.count()),
         canvas: { origin: url.origin, courseId },
       })
     );
@@ -102,7 +98,7 @@ async function assignCourse(
     id: crypto.randomUUID(),
     name: guide.course,
     term: guide.term,
-    color: courseColor(await courses.count()),
+    color: folderColor(await courses.count()),
   });
 }
 
@@ -117,7 +113,10 @@ export function openLibrary(owner: string) {
   db.version(2)
     .stores({ courses: "id,[term+name],&[canvas.origin+canvas.courseId+term]" })
     .upgrade(async (tx) => {
-      const guides = tx.table<SavedGuide, string>("guides");
+      const guides = tx.table<
+        LegacyGuide & { course: string; term: string },
+        string
+      >("guides");
       for (const guide of await guides.toArray()) {
         await guides.update(guide.id, {
           courseId: await assignCourse(tx.table("courses"), guide),
@@ -154,28 +153,60 @@ export function openLibrary(owner: string) {
             g.localOnly = true;
         });
     });
+  db.version(5)
+    .stores({
+      guides: "id,trashed,folderId",
+      folders: "id",
+      removedFolders: "",
+      local: "",
+    })
+    .upgrade(async (tx) => {
+      const courses = await tx.table<LegacyCourse, string>("courses").toArray();
+      const guides = tx.table<LegacyGuide, string>("guides");
+      const migrated = migrateCourses(courses, await guides.toArray());
+      await guides.bulkPut(migrated.guides);
+      await tx.table("folders").bulkPut(migrated.folders);
+
+      const independent = courses.find(isIndependentCourse);
+      if (independent)
+        await tx.table("local").put(independent.id, "independentDraftCourse");
+    });
+  db.version(6).stores({ courses: null });
+  const folders = db.table<Folder, string>("folders");
+  const local = db.table<string, "independentDraftCourse">("local");
+  const removedFolders = db.table<boolean, string>("removedFolders");
   const removed = db.table<boolean, string>("removed");
   const preferences = db.table<Preference, string>("preferences");
-  const sync = db.table<{ revision: number; library: Snapshot }, string>(
+  const sync = db.table<{ revision: number; library: LibraryBackup }, string>(
     "sync",
   );
   const settings = db.table<Preset, string>("settings");
-  const courses = db.table<Course, string>("courses");
   const guides = db.table<SavedGuide, string>("guides");
-  return { db, guides, courses, removed, sync, settings, preferences };
+  return {
+    db,
+    guides,
+    folders,
+    local,
+    removedFolders,
+    removed,
+    sync,
+    settings,
+    preferences,
+  };
 }
 
 // Insert only. A repeated ID must never overwrite the original guide.
 export async function saveGuide(owner: string, guide: SavedGuide) {
-  const { db, guides, courses, removed } = openLibrary(owner);
+  const { db, guides, folders, removed } = openLibrary(owner);
   try {
-    return await db.transaction("rw", guides, courses, removed, async () => {
+    return await db.transaction("rw", guides, folders, removed, async () => {
       if (await removed.get(guide.id)) throw Error("Guide permanently deleted");
-      const existing = await guides.get(guide.id);
-      if (existing) return existing.courseId;
-      const courseId = await assignCourse(courses, guide);
-      await guides.add({ ...guide, courseId });
-      return courseId;
+      if (await guides.get(guide.id)) return;
+      const folderId =
+        guide.folderId && (await folders.get(guide.folderId))
+          ? guide.folderId
+          : undefined;
+      await guides.add({ ...guide, folderId });
     });
   } finally {
     db.close();
@@ -216,11 +247,11 @@ export type Action =
 export async function applyGuideAction(
   owner: string,
   id: string,
-  action: Exclude<Action, "Rename"> | { courseId: string } | { title: string },
+  action: Exclude<Action, "Rename"> | { folderId?: string } | { title: string },
 ) {
-  const { db, guides, courses, removed } = openLibrary(owner);
+  const { db, guides, folders, removed } = openLibrary(owner);
   try {
-    await db.transaction("rw", guides, courses, removed, async () => {
+    await db.transaction("rw", guides, folders, removed, async () => {
       const guide = await guides.get(id);
       if (!guide) return;
       if (guide.trashed !== undefined) {
@@ -237,13 +268,9 @@ export async function applyGuideAction(
       if (typeof action === "object") {
         if ("title" in action) await guides.update(id, { title: action.title });
         else {
-          const course = await courses.get(action.courseId);
-          if (!course) throw Error("Unknown course");
-          await guides.update(id, {
-            courseId: course.id,
-            course: course.name,
-            term: course.term,
-          });
+          if (action.folderId && !(await folders.get(action.folderId)))
+            throw Error("This folder is no longer available.");
+          await guides.update(id, { folderId: action.folderId });
         }
         return;
       }
@@ -261,6 +288,52 @@ export async function applyGuideAction(
           await guides.update(id, { trashed: Date.now() });
           break;
       }
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function saveFolder(owner: string, name: string, id?: string) {
+  const { db, folders } = openLibrary(owner);
+  try {
+    await db.transaction("rw", folders, async () => {
+      const label = name.trim();
+      if (!label) throw Error("Enter a folder name.");
+      const existing = await folders.toArray();
+      if (
+        existing.some(
+          (folder) =>
+            folder.id !== id &&
+            folderNameKey(folder.name) === folderNameKey(label),
+        )
+      )
+        throw Error("A folder with that name already exists.");
+      if (id) {
+        if (
+          !(await folders.update(id, { name: label, formerCourse: undefined }))
+        )
+          throw Error("This folder is no longer available.");
+      } else {
+        await folders.add({
+          id: crypto.randomUUID(),
+          name: label,
+          color: folderColor(existing.length),
+        });
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteFolder(owner: string, id: string) {
+  const { db, folders, guides, removedFolders } = openLibrary(owner);
+  try {
+    await db.transaction("rw", folders, guides, removedFolders, async () => {
+      await guides.where("folderId").equals(id).modify({ folderId: undefined });
+      await removedFolders.put(true, id);
+      await folders.delete(id);
     });
   } finally {
     db.close();

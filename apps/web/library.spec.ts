@@ -1,9 +1,4 @@
-import {
-  guideAction,
-  installFixture,
-  seed,
-  fillGuideTitle,
-} from "./library-fixture";
+import { guideAction, seed, fillGuideTitle } from "./library-fixture";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import pilots from "./pilot-fixture.json";
 
@@ -83,14 +78,12 @@ test("search content and combine filters across views", async ({ page }) => {
   await expect(search).toBeVisible();
   await search.fill("ecology");
   await expect(page.getByText("Forest ecology")).toBeVisible();
-  await search.fill("PHY");
+  await search.fill("acceleration");
   await expect(page.getByText("Dynamics")).toBeVisible();
   await search.fill("biodiversity");
   await expect(page.getByText("Forest ecology")).toBeVisible();
   await expect(page.getByText("Dynamics")).toHaveCount(0);
   await page.getByText("Filter", { exact: true }).click();
-  await page.getByLabel("Course", { exact: true }).selectOption("BIO");
-  await page.getByLabel("Term", { exact: true }).selectOption("Fall");
   await expect(page.getByText("Forest ecology")).toBeVisible();
   await page.getByLabel("Created from").fill("2026-11-01");
   await expect(page.getByText("No matching guides")).toBeVisible();
@@ -195,122 +188,186 @@ test("failed writes are visible and leave saved titles intact", async ({
   await expect(page.getByText("Dynamics")).toBeVisible();
 });
 
-test("resume moved work after restart and find archived courses", async ({
+test("move guides between the Library and folders without losing reading progress", async ({
   page,
 }) => {
   await enter(page);
   await seed(page);
   const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
+    page.getByRole("button", { name, exact: true }).click();
   await click("Forest ecology");
   await click("Back to library");
-  await click("New course");
-  await page.getByLabel("Course name").fill("BIO");
-  await page.getByLabel("Academic term").fill("Spring");
-  await click("Save course");
-  const card = page
-    .getByRole("region", { name: "Study guides" })
-    .getByRole("article")
-    .filter({ hasText: "Forest ecology" });
-  await guideAction(page, "Move", card);
-  await page.getByLabel("Move guide").selectOption({ label: "BIO · Spring" });
-  await click("Move");
-  await expect(card).toContainText("Spring");
-  await click("Course actions for BIO · Spring");
-  await page.getByRole("menuitem", { name: "Edit" }).click();
-  await page.getByLabel("Course name").fill("Trees");
-  await expect(page.getByLabel("Course color")).toHaveCount(0);
-  await click("Save course");
+
+  await click("New folder");
+  await page.getByLabel("Folder name").fill("Biology");
+  await click("Create folder");
+  await click("New folder");
+  await page.getByLabel("Folder name").fill("biology");
+  await click("Create folder");
   await expect(
-    page.getByRole("button", { name: "Trees · Spring", exact: true }),
+    page.getByText("A folder with that name already exists.", { exact: true }),
   ).toBeVisible();
+
+  const folderCard = page
+    .getByRole("region", { name: "Folders" })
+    .getByRole("article");
+  const ecology = page
+    .locator(".guide-list article")
+    .filter({ hasText: "Forest ecology" });
+  await ecology.dragTo(folderCard);
+  await expect(ecology).toHaveCount(0);
+  await expect(folderCard).toContainText("1 guide");
+  await page.getByLabel("Search library").fill("ecology");
+  await expect(ecology).toBeVisible();
+  await page.getByLabel("Search library").clear();
+
+  await click("Folder actions for Biology");
+  await page.getByRole("menuitem", { name: "Rename folder" }).click();
+  await page.getByLabel("Folder name").fill("Trees");
+  await click("Save");
+  await expect(page.getByRole("button", { name: "Trees", exact: true })).toBeVisible();
   await page.reload();
-  await click("Home");
+  await click("Trees");
+  await expect(ecology).toContainText("42%");
+  await expect(ecology).toContainText("2 cited sources");
+  await page.getByLabel("Search library").fill("Dynamics");
   await expect(
-    page
-      .getByRole("region", { name: "Study guides" })
-      .getByRole("article")
-      .first(),
-  ).toContainText("Forest ecology");
-  const recent = card.first();
-  await expect(recent).toContainText("42%");
-  await expect(recent).toContainText("2 cited sources");
-  await expect(recent).toContainText("Last opened");
-  const list = page.locator(".guide-list").getByText("Forest ecology");
-  await expect(page.getByRole("button", { name: "In progress" })).toHaveCount(0);
-  for (const name of ["Favorites", "Recent"]) {
-    await page.getByRole("button", { name, exact: true }).last().click();
-    await expect(list).toHaveCount(name === "Favorites" ? 0 : 1);
-  }
-  await click("Trees · Spring");
-  await expect(
-    page.getByRole("region", { name: "Study guides" }).getByRole("article"),
-  ).toHaveCount(1);
-  await page.getByText("Filter", { exact: true }).click();
-  await page.getByLabel("Term", { exact: true }).selectOption("Spring");
-  await click("Course actions for Trees · Spring");
-  await page.getByRole("menuitem", { name: "Edit" }).click();
-  await page.getByLabel("Academic term").fill("Summer");
-  await click("Save course");
-  await expect(card).toContainText("Summer");
-  await click("Course actions for Trees · Summer");
-  await page.getByRole("menuitem", { name: "Archive course" }).click();
+    page.getByRole("button", { name: "Dynamics", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Search library").clear();
+  await ecology
+    .getByRole("button", { name: "Favorite Forest ecology" })
+    .click();
+  await click("Favorites");
+  await expect(ecology).toBeVisible();
+  await click("Recent");
+  await expect(ecology).toContainText("Last opened");
+  await click("Trees");
+  await ecology
+    .getByRole("button", { name: "Guide actions for Forest ecology" })
+    .press("Enter");
+  await page
+    .getByRole("menuitem", { name: "Move to…", exact: true })
+    .press("Enter");
+  await page
+    .getByLabel("Move guide")
+    .selectOption({ label: "Top level of Library" });
+  await click("Move");
+  await expect(page.getByText("This folder is empty")).toBeVisible();
+  await click("Back to Library");
+  await guideAction(page, "Move to…", ecology);
+  await page.getByLabel("Move guide").selectOption({ label: "Folder · Trees" });
+  await click("Move");
+  await expect(ecology).toHaveCount(0);
+
+  await click("Folder actions for Trees");
+  await page.getByRole("menuitem", { name: "Delete folder" }).click();
+  await click("Delete folder");
+  await expect(ecology).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Archived", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(card).toContainText("Trees");
-  await click("Home");
-  await expect(card).toHaveCount(0);
-  await click("Archived");
-  await expect(card).toContainText("Trees");
+  ).toHaveCount(0);
 });
 
-test("Canvas imports match by origin, course ID and term independently of manual courses", async ({
+test("legacy and archived course guides retain their grouping in the Library", async ({
   page,
 }) => {
-  await enter(page);
-  await seed(page);
-  await installFixture(page);
+  await page.goto("/library");
   await page.evaluate(async (owner) => {
-    const { saveGuide } = (
-      window as unknown as {
-        fixtureLibrary: typeof import("./app/library-store");
-      }
-    ).fixtureLibrary;
-    for (const [id, host, courseId, term] of [
-      ["c", "north", "1", "Fall"],
-      ["d", "north", "1", "Fall"],
-      ["e", "south", "1", "Fall"],
-      ["f", "north", "2", "Fall"],
-      ["g", "north", "1", "Winter"],
-    ]) {
-      await saveGuide(owner, {
-        id,
-        title: "Import " + id,
-        course: "BIO",
-        term,
-        progress: 0,
-        created: Date.now() + id.charCodeAt(0),
-        versions: [{ content: "Notes", citations: [] }],
-        canvas: { origin: "https://" + host + ".example.org", courseId },
-      });
-    }
+    localStorage.setItem(
+      JSON.stringify(["creation", owner, "personal"]),
+      JSON.stringify({
+        title: "Independent draft",
+        notes: "An unfinished guide",
+        files: [],
+        excluded: [],
+        settings: {
+          template: "Notes",
+          depth: "Standard",
+          order: "Topic",
+          include: ["Key concepts", "Terminology"],
+          instructions: "",
+          supplemental: false,
+        },
+      }),
+    );
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("cortex-" + owner, 40);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        const guides = db.createObjectStore("guides", { keyPath: "id" });
+        guides.createIndex("trashed", "trashed");
+        const courses = db.createObjectStore("courses", { keyPath: "id" });
+        courses.createIndex("[term+name]", ["term", "name"]);
+        courses.createIndex(
+          "[canvas.origin+canvas.courseId+term]",
+          ["canvas.origin", "canvas.courseId", "term"],
+          { unique: true },
+        );
+        db.createObjectStore("removed");
+        db.createObjectStore("sync");
+        db.createObjectStore("preferences", { keyPath: "id" });
+        db.createObjectStore("settings", { keyPath: "id" });
+        for (const [id, name, term, title, archived] of [
+          ["fall", "Biology", "Fall", "Fall notes", false],
+          ["winter", "Biology", "Winter", "Winter notes", true],
+          [
+            "personal",
+            "Independent study",
+            "Personal",
+            "Personal notes",
+            false,
+          ],
+        ] as const) {
+          courses.add({ id, name, term, color: "#123456", archived });
+          guides.add({
+            id,
+            courseId: id,
+            course: name,
+            term,
+            title,
+            created: 0,
+            progress: 42,
+            versions: [{ content: "Notes", citations: [] }],
+          });
+        }
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+    });
   }, pilots.ada);
-  await page.reload();
-  await page.getByText("Filter", { exact: true }).click();
+  await page.getByText("Continue with Google").click();
   await expect(
-    page.getByLabel("Course", { exact: true }).locator("option"),
-  ).toHaveCount(7);
+    page.getByRole("button", { name: "Personal notes", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Winter notes", exact: true }),
+  ).toHaveCount(0);
+  for (const term of ["Fall", "Winter"]) {
+    await page
+      .getByRole("navigation")
+      .getByRole("button", { name: "Biology (" + term + ")", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: term + " notes", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator(".guide-list")).toContainText("42%");
+  }
+  await expect(
+    page.getByRole("button", { name: "Archived", exact: true }),
+  ).toHaveCount(0);
   await page
-    .getByRole("button", {
-      name: "BIO · Fall · north.example.org #1",
-      exact: true,
-    })
+    .getByRole("button", { name: "Back to Library", exact: true })
     .click();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText([
-    "Import d",
-    "Import c",
-  ]);
+  await page
+    .getByRole("button", { name: "Create study guide", exact: true })
+    .click();
+  await expect(page.getByLabel("Paste notes")).toHaveValue(
+    "An unfinished guide",
+  );
 });
 
 test("inspect a contradictory citation on a phone with the keyboard", async ({
@@ -362,23 +419,25 @@ test("a completed guide reopens at the end after a reload", async ({
   ).toBeInViewport();
 });
 
-test("Courses keeps sidebar course links and workspace search still works", async ({
+test("the Library keeps sidebar folder links and workspace search still works", async ({
   page,
 }) => {
   await enter(page);
-  await seed(page);
+  await page.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("Biology");
+  await page.getByRole("button", { name: "Create folder" }).click();
   const sidebar = page.getByRole("navigation", { name: "Library sidebar" });
-  const courses = sidebar.getByRole("button", { name: "Courses", exact: true });
-  const bio = sidebar.getByRole("button", { name: "BIO · Fall", exact: true });
-  await expect(bio).toBeVisible();
-  await courses.click();
-  await expect(courses).toHaveAttribute("aria-current", "page");
-  await expect(bio).toBeVisible();
-  await bio.click();
-  await expect(page.getByRole("heading", { name: "BIO · Fall", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  await sidebar.getByRole("button", { name: "Biology", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Biology", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Keyboard shortcuts" }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Search workspace" }).click();
-  const search = page.getByRole("combobox", { name: "Guides, courses and actions" });
+  const search = page.getByRole("combobox", {
+    name: "Guides, folders and actions",
+  });
   await search.fill("Trash");
   await search.press("Enter");
   await expect(page.getByText("Trash is empty")).toBeVisible();

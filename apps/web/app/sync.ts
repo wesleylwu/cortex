@@ -1,13 +1,30 @@
+import { clearMissingFolder } from "./library-folders";
 import { openLibrary, purgeExpired } from "./library-store";
-import { empty, equal, reconcile, type Snapshot } from "./snapshot";
-type State = { revision: number; library: Snapshot };
+import {
+  empty,
+  equal,
+  reconcile,
+  upgradeBackup,
+  type LibraryBackup,
+  type Snapshot,
+} from "./snapshot";
+type State = { revision: number; library: LibraryBackup };
 export function synchronize(
   owner: string,
   token: string,
   status: (message: string) => void,
 ) {
   const store = openLibrary(owner);
-  const { db, sync, guides, courses, preferences, settings, removed } = store;
+  const {
+    db,
+    sync,
+    guides,
+    folders,
+    preferences,
+    settings,
+    removed,
+    removedFolders,
+  } = store;
   const controller = new AbortController();
   const signal = controller.signal;
   let pending: Promise<void> | undefined;
@@ -33,10 +50,11 @@ export function synchronize(
   async function read() {
     const base = (await sync.get("base")) ?? { revision: 0, library: empty };
     const all = await guides.toArray();
-    const local = {
+    const local: Snapshot = {
       preferences: await preferences.toArray(),
       guides: all.filter((g) => !g.localOnly),
-      courses: await courses.toArray(),
+      folders: await folders.toArray(),
+      deletedFolders: await removedFolders.toCollection().primaryKeys(),
       settings: await settings.toArray(),
       deleted: await removed.toCollection().primaryKeys(),
     };
@@ -58,16 +76,29 @@ export function synchronize(
         const now = await read();
         if (signal.aborted || now.base.revision !== base.revision) return;
         const next = equal(now.local, local)
-          ? saved.library
+          ? upgradeBackup(saved.library)
           : reconcile(local, now.local, saved.library);
-        for (const table of [guides, courses, preferences, settings] as const) {
+        const available = new Set(next.folders.map(({ id }) => id));
+        for (const table of [guides, folders, preferences, settings] as const) {
           const key = table.name as
-            "preferences" | "guides" | "courses" | "settings";
+            "preferences" | "guides" | "folders" | "settings";
           if (equal(now.local[key], next[key])) continue;
           await table.clear();
           await db.table(key).bulkPut(next[key]);
           if (key === "guides") await guides.bulkPut(now.privateGuides);
         }
+        for (const guide of now.privateGuides) {
+          const updated = clearMissingFolder(guide, available);
+          if (updated !== guide) await guides.put(updated);
+        }
+        const folderDeletes = next.deletedFolders.filter(
+          (id) => !now.local.deletedFolders.includes(id),
+        );
+        if (folderDeletes.length)
+          await removedFolders.bulkPut(
+            folderDeletes.map(() => true),
+            folderDeletes,
+          );
         const added = next.deleted.filter(
           (id) => !now.local.deleted.includes(id),
         );

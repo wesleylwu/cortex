@@ -43,6 +43,7 @@ export function GuideActions({
 
 export function GuideCard({
   title,
+  drag,
   open,
   progress,
   header,
@@ -53,6 +54,7 @@ export function GuideCard({
   card = true,
 }: {
   title: string;
+  drag?: React.DragEventHandler<HTMLElement>;
   open: () => void;
   progress: number;
   header: React.ReactNode;
@@ -65,6 +67,8 @@ export function GuideCard({
   return (
     <article
       className={tone ?? "saved-guide min-w-0"}
+      draggable={!!drag}
+      onDragStart={drag}
       style={color ? ({ "--bar": color } as React.CSSProperties) : undefined}
     >
       <header>

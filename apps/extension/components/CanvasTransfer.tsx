@@ -15,7 +15,7 @@ async function verify() {
       return (
         url === accountURL ||
         (page.origin === new URL(accountURL).origin &&
-          /^\/(home|library|courses(\/[^/]+)?|create|guides\/[^/]+)$/.test(
+          /^\/(home|library|(courses|folders)(\/[^/]+)?|create|guides\/[^/]+)$/.test(
             page.pathname,
           ))
       );

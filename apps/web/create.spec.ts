@@ -145,7 +145,7 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   ).toHaveText("Synthetic sunlight.");
 });
 
-test("drafts follow the pilot and course across a browser restart", async ({
+test("drafts follow the pilot and folder across a browser restart", async ({
   baseURL,
 }, info) => {
   test.setTimeout(90000);
@@ -170,17 +170,16 @@ test("drafts follow the pilot and course across a browser restart", async ({
     );
     await first.keyboard.press("Escape");
     await first.getByText("Back to library").click();
-    await first.getByText("New course").click();
-    await first.getByLabel("Course name").fill("BIO");
-    await first.getByLabel("Academic term").fill("Fall");
-    await first.getByText("Save course").click();
-    await first.getByRole("button", { name: "Create study guide" }).click();
+    await first.getByRole("button", { name: "New folder" }).click();
+    await first.getByLabel("Folder name").fill("Biology");
+    await first.getByRole("button", { name: "Create folder" }).click();
+    await resume(first);
     await expect(first.getByLabel("Paste notes")).toHaveValue(
       "CORTEX / private research",
     );
-    await first
-      .getByRole("combobox", { name: "Course", exact: true })
-      .selectOption({ label: "BIO · Fall" });
+    await first.getByRole("button", { name: "Back to library" }).click();
+    await first.getByRole("button", { name: "Biology", exact: true }).click();
+    await first.getByRole("button", { name: "Create in folder" }).click();
     await expect(first.getByLabel("Paste notes")).toHaveValue("");
     await first.getByLabel("Paste notes").fill("Biology notes");
     await first.getByRole("button", { name: "Continue", exact: true }).click();
@@ -197,15 +196,29 @@ test("drafts follow the pilot and course across a browser restart", async ({
     context = await launch();
     const page = await context.newPage();
     await page.goto("/library");
-    await resume(page);
-    await page
-      .getByRole("combobox", { name: "Course", exact: true })
-      .selectOption({ label: "BIO · Fall" });
+    await page.getByRole("button", { name: "Biology", exact: true }).click();
+    await page.getByRole("button", { name: "Create in folder" }).click();
     await expect(page.getByLabel("Paste notes")).toHaveValue("Biology notes");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Notes", pressed: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Create on this device", exact: true })
+      .click();
+    await expect(page.getByLabel("Guide text")).toContainText("Biology notes");
+    await page
+      .getByRole("button", { name: "Back to library", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Study guide", exact: true }),
+    ).toHaveCount(1);
+    await page.getByRole("button", { name: "Biology", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Study guide", exact: true })
+      .click();
+    await expect(page.getByLabel("Guide text")).toContainText("Biology notes");
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page
       .getByRole("dialog")
