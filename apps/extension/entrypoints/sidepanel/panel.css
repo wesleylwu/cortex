@@ -79,10 +79,17 @@ summary {
   background: none;
   border: 0;
   text-decoration: none;
-  cursor: pointer;
   font-weight: 600;
   color: var(--red);
   font-size: 13px;
+}
+button:enabled,
+a[href],
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
 }
 button, header a, summary {
   border-radius: 8px;
@@ -184,7 +191,6 @@ footer button {
   width: 100%;
   padding: 12px;
   justify-content: center;
-  cursor: not-allowed;
 }
 p {
   font-size: 13px;
@@ -262,7 +268,6 @@ p {
 .generation button:disabled {
   background: var(--border);
   color: var(--muted);
-  cursor: default;
 }
 
 header a {

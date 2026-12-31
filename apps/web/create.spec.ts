@@ -19,15 +19,16 @@ test("draft format resumes locally before generation approval", async ({
     if (r.postData()?.includes("private canopy")) sent.push(r.url());
   });
   await start(page);
-  await expect(
-    page.getByRole("button", { name: "Continue", exact: true }),
-  ).toBeDisabled();
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveCSS("cursor", "not-allowed");
   await page.getByLabel("Paste notes").fill("x".repeat(60001));
   await expect(
     page.getByRole("button", { name: "Continue", exact: true }),
   ).toBeDisabled();
   await page.getByLabel("Paste notes").fill("A private canopy survey.");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(next).toHaveCSS("cursor", "pointer");
+  await next.click();
   const formats = page.getByRole("group", { name: "Guide format" });
   await expect(formats.getByRole("button")).toHaveText(["Notes", "Cheat sheet"]);
   await expect(formats.getByRole("button", { name: "Notes", pressed: true })).toBeVisible();

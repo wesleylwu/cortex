@@ -50,6 +50,10 @@ test("Canvas selection stays local through review and quick creation", async ({
           }),
     );
     await canvas.goto("https://elearn.ucr.edu/courses/42/modules");
+    await expect(canvas.getByRole("button", { name: "Study with Cortex" })).toHaveCSS(
+      "cursor",
+      "pointer",
+    );
     await canvas.getByText("Study with Cortex").click();
     await canvas.bringToFront();
     await panel.goto(
@@ -60,6 +64,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await panel.getByText("Extract content").click();
     const connect = panel.getByText("Connect account", { exact: true });
     await expect(connect).toBeVisible();
+    await expect(connect).toHaveCSS("cursor", "pointer");
     await site.route("http://127.0.0.1:3182/account", (r) =>
       r.fulfill({ contentType: "text/html", body: "Wrong port" }),
     );
@@ -147,7 +152,9 @@ test("Canvas selection stays local through review and quick creation", async ({
     await connect.click();
     const quick = panel.getByText("Create offline outline");
     await expect(quick).toBeDisabled();
+    await expect(quick).toHaveCSS("cursor", "not-allowed");
     await panel.getByLabel(/Accept omissions/).check();
+    await expect(quick).toHaveCSS("cursor", "pointer");
     await quick.click();
     await expect(site.getByText("Citations")).toBeVisible();
     await site.reload();

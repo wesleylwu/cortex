@@ -104,13 +104,18 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: currentColor;
 }
-button:enabled,
-[data-slot="button"]:not(:disabled, [aria-disabled="true"]),
-[role="button"]:not([aria-disabled="true"]),
-select,
+a[href]:not([aria-disabled="true"]),
 summary,
-[role="menuitem"]:not([aria-disabled="true"], [data-disabled]),
-input:is([type="checkbox"], [type="radio"], [type="file"]) {
+:is(button, select):enabled:not([aria-disabled="true"], [data-disabled]),
+input:is([type="button"], [type="submit"], [type="reset"], [type="image"],
+  [type="checkbox"], [type="radio"], [type="file"]):enabled,
+:is(
+  [data-slot="button"],
+  [role="button"],
+  [role="menuitem"],
+  [role="option"],
+  [role="tab"]
+):not(:disabled, [aria-disabled="true"], [data-disabled]) {
   cursor: pointer;
 }
 button,
@@ -892,7 +897,6 @@ article header button:enabled:hover {
 }
 .action-menu [role="menuitem"] {
   padding: 12px;
-  cursor: pointer;
   border-radius: 10px;
 }
 .action-menu [data-highlighted] {
@@ -936,7 +940,6 @@ article header button:enabled:hover {
   gap: 12px;
   padding: 12px;
   border-radius: 10px;
-  cursor: pointer;
   overflow-wrap: anywhere;
 }
 .palette small {

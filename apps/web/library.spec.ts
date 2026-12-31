@@ -452,6 +452,10 @@ test("the Library keeps sidebar folder links and workspace search still works", 
     name: "Guides, folders and actions",
   });
   await search.fill("Trash");
+  await expect(page.getByRole("option", { name: "Trash Action" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
   await search.press("Enter");
   await expect(page.getByText("Trash is empty")).toBeVisible();
 });
