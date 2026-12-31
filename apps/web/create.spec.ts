@@ -203,6 +203,22 @@ test("drafts follow the pilot and folder across a browser restart", async ({
     await expect(
       page.getByRole("button", { name: "Notes", pressed: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Create on this device", exact: true })
+      .click();
+    await expect(page.getByLabel("Guide text")).toContainText("Biology notes");
+    await page
+      .getByRole("button", { name: "Back to library", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Study guide", exact: true }),
+    ).toHaveCount(1);
+    await page.getByRole("button", { name: "Biology", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Study guide", exact: true })
+      .click();
+    await expect(page.getByLabel("Guide text")).toContainText("Biology notes");
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page
       .getByRole("dialog")

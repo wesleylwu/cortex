@@ -140,12 +140,14 @@ export function Creator({
   generation,
   close,
   folder,
+  independentDraftCourse,
 }: {
   preferred?: Preset["value"];
   canvas?: CanvasDraft;
   owner: string;
   generation?: ReturnType<typeof useGeneration>;
   folder?: Folder;
+  independentDraftCourse?: string;
   close: (id?: string) => void;
 }) {
   const preview = !generation;
@@ -156,7 +158,13 @@ export function Creator({
     },
     [waiting],
   );
-  const [storageKey] = useState(() => draftKey(owner, folder?.id));
+  const [storageKey] = useState(() => {
+    if (!folder && independentDraftCourse) {
+      const previous = draftKey(owner, independentDraftCourse);
+      if (localStorage.getItem(previous) !== null) return previous;
+    }
+    return draftKey(owner, folder?.id);
+  });
   const [draft, set] = useState<Draft>(() =>
     preview
       ? {

@@ -1,5 +1,6 @@
 import type { SavedGuide } from "./library-store";
 import {
+  clearMissingFolder,
   migrateCourses,
   uniqueFolderNames,
   type Folder,
@@ -155,11 +156,7 @@ export function reconcile(
       remote.preferences,
       fields,
     ),
-    guides: guides.map((guide) =>
-      guide.folderId && !available.has(guide.folderId)
-        ? { ...guide, folderId: undefined }
-        : guide,
-    ),
+    guides: guides.map((guide) => clearMissingFolder(guide, available)),
     folders,
     deletedFolders: [...deletedFolders],
     deleted: [...deleted],

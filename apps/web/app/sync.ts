@@ -1,3 +1,4 @@
+import { clearMissingFolder } from "./library-folders";
 import { openLibrary, purgeExpired } from "./library-store";
 import {
   empty,
@@ -87,8 +88,8 @@ export function synchronize(
           if (key === "guides") await guides.bulkPut(now.privateGuides);
         }
         for (const guide of now.privateGuides) {
-          if (guide.folderId && !available.has(guide.folderId))
-            await guides.update(guide.id, { folderId: undefined });
+          const updated = clearMissingFolder(guide, available);
+          if (updated !== guide) await guides.put(updated);
         }
         const folderDeletes = next.deletedFolders.filter(
           (id) => !now.local.deletedFolders.includes(id),

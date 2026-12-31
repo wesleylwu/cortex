@@ -9,6 +9,7 @@ export default {
       "/library",
       "/courses",
       "/courses/:id",
+      "/folders",
       "/folders/:id",
       "/create",
       "/guides/:id",

@@ -158,6 +158,7 @@ export function openLibrary(owner: string) {
       guides: "id,trashed,folderId",
       folders: "id",
       removedFolders: "",
+      local: "",
     })
     .upgrade(async (tx) => {
       const courses = await tx.table<LegacyCourse, string>("courses").toArray();
@@ -167,21 +168,12 @@ export function openLibrary(owner: string) {
       await tx.table("folders").bulkPut(migrated.folders);
 
       const independent = courses.find(isIndependentCourse);
-      if (independent) {
-        try {
-          const root = JSON.stringify(["creation", owner, null]);
-          const previous = localStorage.getItem(
-            JSON.stringify(["creation", owner, independent.id]),
-          );
-          if (previous && localStorage.getItem(root) === null)
-            localStorage.setItem(root, previous);
-        } catch {
-          // The legacy draft remains available in storage if a copy fails.
-        }
-      }
+      if (independent)
+        await tx.table("local").put(independent.id, "independentDraftCourse");
     });
   db.version(6).stores({ courses: null });
   const folders = db.table<Folder, string>("folders");
+  const local = db.table<string, "independentDraftCourse">("local");
   const removedFolders = db.table<boolean, string>("removedFolders");
   const removed = db.table<boolean, string>("removed");
   const preferences = db.table<Preference, string>("preferences");
@@ -194,6 +186,7 @@ export function openLibrary(owner: string) {
     db,
     guides,
     folders,
+    local,
     removedFolders,
     removed,
     sync,
@@ -317,7 +310,9 @@ export async function saveFolder(owner: string, name: string, id?: string) {
       )
         throw Error("A folder with that name already exists.");
       if (id) {
-        if (!(await folders.update(id, { name: label })))
+        if (
+          !(await folders.update(id, { name: label, formerCourse: undefined }))
+        )
           throw Error("This folder is no longer available.");
       } else {
         await folders.add({

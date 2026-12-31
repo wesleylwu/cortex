@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { pilot } from "../pilot";
+import { clearMissingFolder } from "../../library-folders";
 import {
   expiryCutoff,
   empty,
@@ -72,11 +73,7 @@ async function library(request: Request) {
       folders,
       deleted: [...deleted],
       deletedFolders: [...folderDeletes],
-      guides: guides.map((guide) =>
-        guide.folderId && !available.has(guide.folderId)
-          ? { ...guide, folderId: undefined }
-          : guide,
-      ),
+      guides: guides.map((guide) => clearMissingFolder(guide, available)),
     };
   }
   if (

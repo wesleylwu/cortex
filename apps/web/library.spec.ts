@@ -188,7 +188,7 @@ test("failed writes are visible and leave saved titles intact", async ({
   await expect(page.getByText("Dynamics")).toBeVisible();
 });
 
-test("move guides between the Library and folders without losing study progress", async ({
+test("move guides between the Library and folders without losing reading progress", async ({
   page,
 }) => {
   await enter(page);
@@ -230,6 +230,11 @@ test("move guides between the Library and folders without losing study progress"
   await click("Trees");
   await expect(ecology).toContainText("42%");
   await expect(ecology).toContainText("2 cited sources");
+  await page.getByLabel("Search library").fill("Dynamics");
+  await expect(
+    page.getByRole("button", { name: "Dynamics", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Search library").clear();
   await ecology
     .getByRole("button", { name: "Favorite Forest ecology" })
     .click();
@@ -238,13 +243,20 @@ test("move guides between the Library and folders without losing study progress"
   await click("Recent");
   await expect(ecology).toContainText("Last opened");
   await click("Trees");
-  await guideAction(page, "Move to…", ecology);
-  await page.getByLabel("Move guide").selectOption({ label: "Library" });
+  await ecology
+    .getByRole("button", { name: "Guide actions for Forest ecology" })
+    .press("Enter");
+  await page
+    .getByRole("menuitem", { name: "Move to…", exact: true })
+    .press("Enter");
+  await page
+    .getByLabel("Move guide")
+    .selectOption({ label: "Top level of Library" });
   await click("Move");
   await expect(page.getByText("This folder is empty")).toBeVisible();
   await click("Back to Library");
   await guideAction(page, "Move to…", ecology);
-  await page.getByLabel("Move guide").selectOption({ label: "Trees" });
+  await page.getByLabel("Move guide").selectOption({ label: "Folder · Trees" });
   await click("Move");
   await expect(ecology).toHaveCount(0);
 
@@ -262,6 +274,16 @@ test("legacy and archived course guides retain their grouping in the Library", a
 }) => {
   await page.goto("/library");
   await page.evaluate(async (owner) => {
+    localStorage.setItem(
+      JSON.stringify(["creation", owner, "personal"]),
+      JSON.stringify({
+        title: "Independent draft",
+        notes: "An unfinished guide",
+        files: [],
+        excluded: [],
+        settings: { instructions: "" },
+      }),
+    );
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.open("cortex-" + owner, 40);
       request.onerror = () => reject(request.error);
@@ -330,6 +352,15 @@ test("legacy and archived course guides retain their grouping in the Library", a
   await expect(
     page.getByRole("button", { name: "Archived", exact: true }),
   ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Back to Library", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Create study guide", exact: true })
+    .click();
+  await expect(page.getByLabel("Paste notes")).toHaveValue(
+    "An unfinished guide",
+  );
 });
 
 test("inspect a contradictory citation on a phone with the keyboard", async ({

@@ -123,6 +123,7 @@ export function Library({
     visit("/folders/" + encodeURIComponent(folder.id));
   }
   const [snapshot, setItems] = useState<{
+    independentDraftCourse?: string;
     theme?: Preference;
     guide?: Preference;
     items: SavedGuide[];
@@ -164,7 +165,7 @@ export function Library({
 
   useEffect(() => {
     const library = openLibrary(owner);
-    const { db, guides, folders, preferences } = library;
+    const { db, guides, folders, preferences, local } = library;
     let active = true;
     const purge = () =>
       purgeExpired(library).catch(
@@ -173,7 +174,8 @@ export function Library({
     purge();
     const timer = setInterval(purge, 60000);
     const subscription = liveQuery(() =>
-      db.transaction("r", guides, folders, preferences, async () => ({
+      db.transaction("r", guides, folders, preferences, local, async () => ({
+        independentDraftCourse: await local.get("independentDraftCourse"),
         theme: await preferences.get("theme"),
         guide: await preferences.get("guide"),
         items: await guides.toArray(),
@@ -298,7 +300,7 @@ export function Library({
         return false;
       const date = new Date(g.created).toLocaleDateString("sv-SE");
       return (
-        (!folderId || g.folderId === folderId) &&
+        (!folderId || query || g.folderId === folderId) &&
         (!libraryRoot || query || !g.folderId) &&
         date >= local.from &&
         (!local.to || date <= local.to) &&
@@ -429,10 +431,10 @@ export function Library({
                 <label>
                   Move guide
                   <select name="folder" defaultValue={moving.folderId ?? ""}>
-                    <option value="">Library</option>
+                    <option value="">Top level of Library</option>
                     {ranked.map((folder) => (
                       <option key={folder.id} value={folder.id}>
-                        {folder.name}
+                        Folder · {folder.name}
                       </option>
                     ))}
                   </select>
@@ -533,6 +535,7 @@ export function Library({
             owner={owner}
             generation={generation}
             folder={creationFolder}
+            independentDraftCourse={snapshot?.independentDraftCourse}
             close={(id) => {
               if (id) select(id);
               else void leaveCreator();
