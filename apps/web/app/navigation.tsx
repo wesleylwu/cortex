@@ -10,7 +10,6 @@ export const commands = [
   "Trash",
   "Settings",
   "Create study guide",
-  "Keyboard shortcuts",
 ] as const;
 
 const phone = () => window.matchMedia("(max-width: 760px)");
@@ -50,11 +49,5 @@ export function SidebarBrand({
         <PanelLeftClose />
       </button>
     </div>
-  );
-}
-
-export function hasOpenOverlay() {
-  return !!document.querySelector(
-    'dialog[open], [role="dialog"], [role="menu"]',
   );
 }

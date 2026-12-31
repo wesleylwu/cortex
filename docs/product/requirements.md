@@ -20,21 +20,21 @@ Defer expanded link traversal, additional formats and visual interpretation in R
 
 ## Generate a guide
 
-- R6. Default to a comprehensive, topic-based guide. Offer course order, concise/standard/detailed depth, content toggles and free-form instructions. Presets include Comprehensive, Exam Prep, Cheat Sheet, Beginner Friendly and Custom. Presets remain editable.
+- R6. On the website, offer **Notes** as the default and **Cheat sheet** for compact review. Offer optional study instructions and a choice between **On this device** and **Gemini**. The Canvas companion offers editable guide templates before handoff.
 - R7. Include an overview, learning objectives, concepts, terminology, explanations, relevant formulas and worked examples, connections between lectures, and practice questions with answers as appropriate to the subject.
 - R8. Use the selected materials as the evidence boundary. Additional explanations require opt-in and a visible label. Cite both sides of contradictions. Check source identity, location and support for claims. Surface gaps and avoid invented references.
 - R9. Before large jobs, estimate time, usage and applicable limits. Show actual stages, cancellation and completion notification. Resume interrupted work where possible. Never silently drop material. See the [AI pipeline](../architecture/ai-pipeline.md).
 
 ## Read and revise
 
-- R10. Present a full-tab reader with a navigable outline, collapsible sources and notes, focus mode and clickable citations. Show excerpts, resource titles, available page or slide numbers and original links. Open cached uploads when available.
+- R10. Present a full-tab website reader with navigable contents and clickable citations. Show the supporting excerpt, page or slide when available, and the source name when several sources contributed.
 - R11. Allow rich-text edits, highlights and personal notes. Distinguish student edits from supported claims. Preserve the original guide. Regenerate one section with undo, leaving other sections intact.
 - R12. Offer simplify, deepen, add example, shorten and custom section instructions. Reopen a selection to add or remove materials. Flag changed sources on recheck and require an explicit update. Preserve old versions and carry annotations forward where anchors remain identifiable.
 - R13. Export PDF, Markdown and clipboard text with citations. Track reading position automatically and self-assessed understanding separately.
 
 ## Manage a library
 
-- R14. Offer search, recent guides, favorites, continue studying, course names and colors, and archiving by term. Use Canvas course and term data when available.
+- R14. Offer search, recent guides, favorites, course names and colors, and archiving by term. Use Canvas course and term data when available.
 - R15. Support offline reading and signed-in backup. Merge independent changes safely and retain both conflicting versions. Allow trash recovery for 30 days or immediate permanent deletion. Propagate deletions across devices.
 - R16. Allow preparation before sign-in. Require Google or email magic-link authentication for hosted generation. Display usage and reset timing. Keep saved guides readable when generation is unavailable. Provide account and data deletion controls.
 

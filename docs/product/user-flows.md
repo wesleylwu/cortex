@@ -8,13 +8,13 @@ See the [run instructions](../../README.md) and [current roadmap](../roadmap/mil
 
 ## Website workspace (planned)
 
-After sign-in, students can skip onboarding or enter their school and academic term, install the extension or upload a PDF, and create a first guide. Home shows a personalized greeting, **Continue studying** cards with reading progress and recent guides. Keep search and **Create** easy to reach. The collapsible sidebar links to Home, Library, Courses, Favorites, individual courses and Settings.
+After sign-in, students can skip onboarding or enter their school and academic term, install the extension or upload a PDF, and create a first guide. Home shows a personalized greeting and recent guides. Keep search and **Create** easy to reach. The collapsible sidebar links to Home, Library, Courses, Favorites, individual courses and Settings. Individual course links stay visible when the Courses directory is open.
 
-Group guides by academic term and course. Recognize courses from Canvas selections and allow manual creation, renaming, color changes and archiving. The library supports grid and list views, title, course and content search, and filters for term, course and date. Students can favorite, pin, rename, move, duplicate or delete guides.
+Group guides by academic term and course. Recognize courses from Canvas selections and allow manual creation, renaming, color changes and archiving. The library supports grid and list views, title, course and content search, and filters for term, course and date. Students can favorite, pin, rename, move or delete guides.
 
-**Create** accepts PDF uploads, pasted text and Canvas imports. Add supported links and PowerPoint files later. **Continue on Cortex** opens an editable creation page with the course, selection, extraction results and warnings, template, instructions and estimated usage. Keep private materials local until the student confirms an approved transfer.
+**Create** accepts PDF uploads, pasted text and Canvas imports. Add supported links and PowerPoint files later. **Continue on Cortex** opens an editable creation page with the course, selection, extraction results and warnings. Choose **Notes** or **Cheat sheet**, add optional study instructions, and choose **On this device** or **Gemini**. Keep private materials local until the student confirms an approved transfer.
 
-The reader places collapsible contents and evidence panels around the guide. Opening a citation reveals its supporting excerpt without moving the reading position. Resume automatically at the last section and position. Students mark understanding separately. Prioritize desktop creation and organization while supporting mobile reading and review. Offer light, dark and system themes with light as the default.
+The reader places collapsible contents and evidence panels around the guide. Opening a citation reveals its supporting excerpt, page or slide when available, and the source name when several sources contributed. Resume automatically at the last section and position. Students mark understanding separately. Prioritize desktop creation and organization while supporting mobile reading and review. Offer light, dark and system themes with light as the default.
 
 ## From Modules to a guide
 
@@ -22,7 +22,7 @@ The reader places collapsible contents and evidence panels around the guide. Ope
 2. Inspect the page's linked slides in the side panel. Keep the slides, deselect the page text and confirm the count. A duplicate link to the same slides adds no extra item.
 3. Choose Exam Prep and enter “Focus on the differences between mitosis and meiosis.” Review readiness, processing disclosure and estimated usage. Sign in when required.
 4. Generate from the sidebar or choose **Continue on Cortex** to customize before generating. Continue browsing and reopen the job from its completion notification. Open a citation in the website reader and check the exact passage or slide.
-5. Mark a section for review. Return through **Continue studying** at the previous reading location.
+5. Mark a section for review. Reopen the guide from **Recent** to resume at the previous reading location.
 
 ## Recover from unavailable content
 

@@ -10,10 +10,6 @@ export function Progress({ progress }: { progress: number }) {
   );
 }
 
-export function inProgress(g: { progress: number }) {
-  return g.progress > 0 && g.progress < 100;
-}
-
 export function GuideActions({
   title,
   favorite,
@@ -89,25 +85,4 @@ export function GuideCard({
   );
 }
 
-export const guideTabs = ["Recent", "In progress", "Favorites"];
-export function ContinueStudying<T extends { progress: number }>({
-  guides,
-  render,
-  link,
-}: {
-  guides: T[];
-  render: (guide: T) => React.ReactNode;
-  link: React.ReactNode;
-}) {
-  const active = guides.filter(inProgress).slice(0, 3);
-  if (!active.length) return null;
-  return (
-    <>
-      <div className="heading">
-        <h2>Continue studying</h2>
-        {link}
-      </div>
-      <div className="cards">{active.map(render)}</div>
-    </>
-  );
-}
+export const guideTabs = ["Recent", "Favorites"];

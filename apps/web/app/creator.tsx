@@ -6,12 +6,7 @@ import {
   type DocumentRef,
 } from "./materials";
 import type { Transfer } from "../../extension/canvas/transfer";
-import {
-  GuideSettings,
-  SavedPresets,
-  reusableSettings,
-  guideDefaults,
-} from "./guide-settings";
+import { GuideFormat, guideDefaults } from "./guide-settings";
 import type { Result } from "../../extension/extraction/types";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { type Settings } from "../../extension/canvas/panel";
@@ -35,7 +30,6 @@ import {
 } from "./library-store";
 import { FileText, Upload, Check } from "lucide-react";
 import { Courses, courseLabel } from "./courses";
-import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 
 type Draft = {
@@ -58,15 +52,21 @@ export function privateDraftKeys(owner: string) {
 }
 function load(key: string, preferred?: Preset["value"]): Draft {
   const raw = localStorage.getItem(key);
-  return raw
-    ? JSON.parse(raw)
-    : {
-        files: [],
-        excluded: [],
-        notes: "",
-        settings: guideDefaults(preferred),
-        title: "Study guide",
-      };
+  if (raw) {
+    const draft: Draft = JSON.parse(raw);
+    return { ...draft, settings: simplifySettings(draft.settings) };
+  }
+  return {
+    files: [],
+    excluded: [],
+    notes: "",
+    settings: guideDefaults(preferred),
+    title: "Study guide",
+  };
+}
+
+function simplifySettings(settings: Settings): Settings {
+  return { ...guideDefaults(settings), instructions: settings.instructions };
 }
 
 export type CanvasDraft = {
@@ -146,7 +146,6 @@ export async function quickOutline(
 
 type Props = {
   preferred?: Preset["value"];
-  presets: Preset[];
   canvas?: CanvasDraft;
   owner: string;
   generation?: ReturnType<typeof useGeneration>;
@@ -181,7 +180,6 @@ export function Creator(props: Props) {
 
 function Editor({
   preferred,
-  presets,
   canvas,
   owner,
   generation,
@@ -201,7 +199,6 @@ function Editor({
   const [created, setCreated] = useState<Course>();
   const course = created ?? initialCourse;
   const storageKey = draftKey(owner, course?.id);
-  const { requestText } = useActionDialog();
   const [draft, set] = useState<Draft>(() =>
     preview
       ? {
@@ -212,7 +209,9 @@ function Editor({
           files: [],
           excluded: [],
         }
-      : (canvas?.draft ?? load(storageKey, preferred)),
+      : canvas
+        ? { ...canvas.draft, settings: simplifySettings(canvas.draft.settings) }
+        : load(storageKey, preferred),
   );
   const [saved, setSaved] = useState(
     () => !preview && !canvas && !!localStorage.getItem(storageKey),
@@ -596,63 +595,41 @@ function Editor({
       )}
       {step === 1 && (
         <>
-          <GuideSettings
-            reset={guideDefaults(preferred)}
-            preview={preview}
+          <GuideFormat
             value={settings}
             change={(settings) => edit({ settings })}
           />
-          {!preview && (
-            <>
-              {" "}
-              <SavedPresets
-                presets={presets}
-                apply={(value) =>
-                  edit({
-                    settings: { ...value, instructions: settings.instructions },
-                  })
-                }
-              />
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  const id = await requestText({
-                    title: "Save template",
-                    field: "Template name",
-                    submit: "Save",
-                  });
-                  if (!id) return;
-                  const library = openLibrary(owner);
-                  try {
-                    await library.settings.put({
-                      id,
-                      value: reusableSettings(settings),
-                    });
-                  } catch {
-                    fail("Could not save template.");
-                  } finally {
-                    library.db.close();
-                  }
-                }}
-              >
-                Save template
-              </Button>
-            </>
-          )}
           <label>
-            Generation mode{" "}
+            Instructions (optional)
+            <textarea
+              readOnly={preview}
+              className="block w-full border rounded-lg p-3"
+              maxLength={1500}
+              value={settings.instructions}
+              onChange={(e) =>
+                edit({ settings: { ...settings, instructions: e.target.value } })
+              }
+            />
+          </label>
+          <label>
+            How to create{" "}
             <select
               value={ai ? "ai" : "offline"}
               onChange={(e) => {
                 edit({ ai: e.target.value === "ai" });
               }}
             >
-              <option value="offline">Offline outline</option>
+              <option value="offline">On this device</option>
               <option disabled={offline} value="ai">
-                Gemini · public or synthetic only
+                Gemini
               </option>
             </select>
           </label>
+          <p>
+            {ai
+              ? "Gemini writes a guide from public or synthetic materials you approve sending."
+              : "Cortex pulls key passages from your materials on this device."}
+          </p>
         </>
       )}
       {step === 2 && (
@@ -661,12 +638,7 @@ function Editor({
             <h3>{title}</h3>
             <p>{course ? courseLabel(course) : "Independent study"}</p>
             <p>
-              {settings.template} · {settings.depth} · {settings.order} ·{" "}
-              {ai ? "Gemini" : "Offline outline"}
-            </p>
-            <p>
-              {settings.include.join(", ")}
-              {settings.supplemental && " · Supplemental context"}
+              {settings.template} · {ai ? "Gemini" : "On this device"}
             </p>
             {settings.instructions && <p>{settings.instructions}</p>}
             {files.map((file, i) => (
@@ -707,15 +679,14 @@ function Editor({
         <p role="alert">Select at most 30 pages and 60,000 characters.</p>
       )}
       <div role="status">
-        {offline && (
+        {offline && ai && (
           <p>
-            Gemini requires a connection. Choose Offline outline to continue.
+            Gemini requires a connection. Choose On this device to continue.
           </p>
         )}
         {notesPassage?.tooShort && (
           <p>
-            Notes omitted. Enter at least eight characters or choose Offline
-            outline.
+            Notes omitted. Enter at least eight characters or choose On this device.
           </p>
         )}
       </div>
@@ -777,10 +748,7 @@ function Editor({
             </div>
           ) : (
             <p>
-              This outline stays on this device until you delete it or sign out.
-              The outline extracts sentences in source order using depth,
-              instruction keywords and practice questions. Other formatting and
-              coverage options apply to Gemini.
+              This guide stays on this device until you delete it or sign out.
             </p>
           )}
         </>
@@ -815,7 +783,7 @@ function Editor({
               ? "Working…"
               : ai
                 ? "Generate with Gemini"
-                : "Save offline outline"}
+                : "Create on this device"}
           </Button>
         )}
       </footer>{" "}
@@ -845,7 +813,9 @@ async function storeGuide(
   const blocks = sections.map((s) =>
     [
       s.title,
-      s.text,
+      !ai && draft.settings.template === "Cheat sheet" && s.text
+        ? "• " + s.text
+        : s.text,
       s.supplement && "Supplemental context · " + s.supplement,
       s.practice?.question,
       s.practice?.answer,
@@ -1122,7 +1092,7 @@ export function useGeneration(
         " monthly jobs remaining · resets " +
         new Date(usage.monthly_reset * 1000).toLocaleString()
       : usage === null
-        ? "Usage unavailable. Offline outlines are still available."
+        ? "Usage unavailable. You can still create guides on this device."
         : "Checking daily limits…",
   };
 }

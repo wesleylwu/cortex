@@ -160,6 +160,13 @@ illustrate types only. Replace them with content grounded in the supplied passag
 {"title":"Guide title","sections":[{"title":"Section heading","text":"Explanation",
 "evidence":[{"passage":0,"excerpt":"Verbatim supporting quote"}],
 "question":"Practice question","answer":"Answer","supplement":""}]}"""
+    if settings.template == "Notes":
+        rules += "\nGroup related ideas by topic and explain each topic in short paragraphs."
+    elif settings.template == "Cheat sheet":
+        rules += (
+            "\nUse compact bullet lines in each section's text, emphasizing key facts,"
+            " terms, and formulas where relevant."
+        )
     prompt = {"settings": settings.model_dump(), "passages": dict(enumerate(passages))}
     if locations is not None:
         prompt["locations"] = locations

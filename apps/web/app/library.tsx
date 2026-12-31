@@ -8,7 +8,6 @@ import {
   BookOpen,
   Clock,
   House,
-  Keyboard,
   LibraryBig,
   FolderOpen,
   ListFilter,
@@ -22,28 +21,17 @@ import {
 import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 import { Dialog } from "radix-ui";
-import {
-  ContinueStudying,
-  guideTabs,
-  GuideCard,
-  GuideActions,
-  inProgress,
-} from "./guides";
+import { guideTabs, GuideCard, GuideActions } from "./guides";
 import { useRoute, visit } from "./routes";
 import { Palette } from "./palette";
 import { ActionMenu, ViewTabs } from "./controls";
 import { EmptyFolder, GuideSkeleton, Notice } from "./status";
-import { retentionDays, type Preset, type Preference } from "./snapshot";
+import { retentionDays, type Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
 import { Courses, courseLabel } from "./courses";
 import type { Course } from "./library-store";
-import {
-  commands,
-  hasOpenOverlay,
-  SidebarBrand,
-  useSidebar,
-} from "./navigation";
+import { commands, SidebarBrand, useSidebar } from "./navigation";
 import { useEffect, useState, useRef } from "react";
 import { liveQuery } from "dexie";
 import {
@@ -59,7 +47,6 @@ const destinations = [
   ["Library", LibraryBig],
   ["Courses", FolderOpen],
   ["Recent", Clock],
-  ["In progress", BookOpen],
   ["Favorites", Star],
   ["Archived", Archive],
   ["Trash", Trash2],
@@ -139,7 +126,6 @@ export function Library({
   const [snapshot, setItems] = useState<{
     theme?: Preference;
     guide?: Preference;
-    presets: Preset[];
     items: SavedGuide[];
     courses: Course[];
   }>();
@@ -188,7 +174,7 @@ export function Library({
 
   useEffect(() => {
     const library = openLibrary(owner);
-    const { db, guides, courses, preferences, settings } = library;
+    const { db, guides, courses, preferences } = library;
     let active = true;
     const purge = () =>
       purgeExpired(library).catch(
@@ -197,10 +183,9 @@ export function Library({
     purge();
     const timer = setInterval(purge, 60000);
     const subscription = liveQuery(() =>
-      db.transaction("r", guides, courses, preferences, settings, async () => ({
+      db.transaction("r", guides, courses, preferences, async () => ({
         theme: await preferences.get("theme"),
         guide: await preferences.get("guide"),
-        presets: await settings.toArray(),
         items: await guides.toArray(),
         courses: await courses.toArray(),
       })),
@@ -229,7 +214,7 @@ export function Library({
           ? "Archived"
           : (view ?? "Library");
   const home = tab === "Home";
-  const activityView = home || tab === "Recent" || tab === "In progress";
+  const activityView = home || tab === "Recent";
 
   const [homeTab, setHomeTab] = useState("Recent");
   const [moving, move] = useState<SavedGuide>();
@@ -306,7 +291,6 @@ export function Library({
     .filter((g) => {
       if (
         (!trash && !!g.archived !== (tab === "Archived")) ||
-        (tab === "In progress" && !inProgress(g)) ||
         trash !== (g.trashed !== undefined) ||
         (tab === "Favorites" && !g.favorite)
       )
@@ -338,22 +322,15 @@ export function Library({
   const guide = items?.find((g) => g.id === selected);
   const { expanded = true, expand, closeOnPhone } = useSidebar();
   const sidebar = useRef<HTMLButtonElement>(null);
-  const search = useRef<HTMLInputElement>(null);
-  const help = useRef<HTMLDialogElement>(null);
 
   function toggleSidebar() {
     expand((current) => !current);
     requestAnimationFrame(() => sidebar.current?.focus());
   }
 
-  function navigate(
-    destination: (typeof commands)[number] | "Archived" | "In progress",
-  ) {
+  function navigate(destination: (typeof commands)[number] | "Archived") {
     closeOnPhone();
     switch (destination) {
-      case "Keyboard shortcuts":
-        requestAnimationFrame(() => help.current?.showModal());
-        break;
       case "Create study guide":
         visit(
           "/create" +
@@ -378,58 +355,6 @@ export function Library({
         );
     }
   }
-
-  useEffect(() => {
-    if (!snapshot) return;
-    function onKey(e: KeyboardEvent) {
-      if (hasOpenOverlay()) return;
-      if (e.isComposing || e.altKey || e.repeat || help.current?.open) return;
-      const key = e.key.toLowerCase();
-      if (e.metaKey || e.ctrlKey) {
-        if (key === "k") {
-          e.preventDefault();
-          closeOnPhone();
-          showPalette(true);
-        } else if (key === "/") {
-          e.preventDefault();
-          help.current?.showModal();
-        }
-        return;
-      }
-      if (creating || guide) return;
-      if (
-        key === "escape" &&
-        expanded &&
-        window.matchMedia("(max-width: 760px)").matches
-      ) {
-        toggleSidebar();
-        return;
-      }
-      if (key === "escape" && e.target === search.current) {
-        setFilters((current) => ({
-          ...current,
-          values: { ...current.values, query: "" },
-        }));
-        search.current?.blur();
-        return;
-      }
-      if (
-        e.target instanceof HTMLElement &&
-        (e.target.isContentEditable ||
-          e.target.closest("input,textarea,select"))
-      )
-        return;
-      if (key === "[") {
-        toggleSidebar();
-      }
-      if (key === "n") {
-        e.preventDefault();
-        navigate("Create study guide");
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [creating, guide, snapshot, filters.course, scope, expanded]);
 
   function openGuide(guide: SavedGuide) {
     select(guide.id);
@@ -471,22 +396,6 @@ export function Library({
   );
   const notices = (
     <>
-      <dialog
-        className="m-auto rounded-2xl p-6 max-w-sm bg-[var(--paper)] text-inherit open:grid gap-4 backdrop:bg-black/40"
-        ref={help}
-        aria-labelledby="shortcut-title"
-      >
-        <h2 id="shortcut-title">Keyboard shortcuts</h2>
-        <p>⌘ or Ctrl + K opens search. Type a command and press Enter.</p>
-        <p>{commands.join(" · ")}</p>
-        <p>
-          ⌘ or Ctrl + / opens shortcuts. [ toggles the sidebar. N creates a
-          guide. Escape dismisses shortcuts or clears search.
-        </p>
-        <button className="link" onClick={() => help.current?.close()}>
-          Close
-        </button>
-      </dialog>
       {undo &&
         items?.some((g) => g.id === undo.id && g.trashed !== undefined) && (
           <div className="undo" role="status">
@@ -556,7 +465,6 @@ export function Library({
           allowance={generation.allowance}
           appearance={themeControl}
           preferred={preferred}
-          presets={snapshot?.presets ?? []}
         />
       )}
       {error && <p role="alert">{error}</p>}
@@ -620,7 +528,6 @@ export function Library({
           <Creator
             key={params.get("course")}
             preferred={preferred}
-            presets={snapshot?.presets ?? []}
             canvas={canvas}
             owner={owner}
             generation={generation}
@@ -666,9 +573,7 @@ export function Library({
     ? results
     : homeTab === "Recent"
       ? homeGuides.slice(0, 5)
-      : homeGuides.filter((g) =>
-          homeTab === "Favorites" ? g.favorite : inProgress(g),
-        );
+      : homeGuides.filter((g) => g.favorite);
   function guideItem(g: (typeof results)[number], card: boolean) {
     const menu = (action: Action, label: string = action) => ({
       label,
@@ -686,7 +591,6 @@ export function Library({
                 menu("Pin", g.pinned ? "Unpin" : "Pin"),
                 menu("Rename"),
                 { label: "Move", select: () => move(g) },
-                menu("Duplicate"),
                 menu("Move to trash"),
               ]
         }
@@ -765,9 +669,7 @@ export function Library({
           );
         })}
         <hr />
-        {!directory && (
-          <Courses owner={owner} courses={ranked} choose={chooseCourse} />
-        )}
+        <Courses owner={owner} courses={ranked} choose={chooseCourse} />
 
         <div className="mt-auto">
           <hr />
@@ -801,12 +703,6 @@ export function Library({
               <span className="avatar">{initials}</span>
             </button>
           </ActionMenu>
-          <button
-            aria-label="Keyboard shortcuts"
-            onClick={() => help.current?.showModal()}
-          >
-            <Keyboard />
-          </button>
           {themeControl}
         </div>
         <div className="mx-auto max-w-[1240px] px-[5%] py-8">
@@ -824,7 +720,7 @@ export function Library({
           <p>
             {home
               ? "Pick up where you left off."
-              : "Offline outlines, files and drafts stay on this device. Other guides and citation excerpts sync to your account."}
+              : "Guides created on this device, files and drafts stay here. Other guides and citation excerpts sync to your account."}
           </p>
           {home && params.get("connect") === "canvas" && (
             <section className="account-card p-5 my-4">
@@ -868,7 +764,6 @@ export function Library({
                 <label className="flex gap-2 items-center my-4">
                   <Search />
                   <input
-                    ref={search}
                     type="search"
                     aria-label="Search library"
                     placeholder="Search library"
@@ -884,20 +779,6 @@ export function Library({
                 <p>
                   Guides are permanently deleted after {retentionDays} days.
                 </p>
-              )}
-              {home && (
-                <ContinueStudying
-                  guides={results}
-                  render={(g) => guideItem(g, true)}
-                  link={
-                    <button
-                      className="link"
-                      onClick={() => navigate("Library")}
-                    >
-                      View library
-                    </button>
-                  }
-                />
               )}
               {(!home || results.length > 0) && (
                 <div className="heading">

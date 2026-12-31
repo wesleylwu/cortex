@@ -1,6 +1,4 @@
-import { hasOpenOverlay } from "./navigation";
-import { Maximize2, Minimize2, Quote, X } from "lucide-react";
-import { Button } from "./button";
+import { Quote, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   openLibrary,
@@ -11,36 +9,30 @@ import {
 } from "./library-store";
 
 function Evidence({
-  citation: c,
+  citation,
   number,
+  source,
 }: {
   citation: Version["citations"][number];
   number: number;
+  source: string | undefined;
 }) {
+  const location = citation.slide
+    ? "Slide " + citation.slide
+    : citation.page
+      ? "Page " + citation.page
+      : undefined;
   return (
-    <blockquote className="grid gap-2 border-l-2 border-[var(--accent)] pl-4">
-      <strong>
-        [{number}] {c.claim || "Saved evidence"}
-      </strong>
-      <p>
-        {c.name} · {c.sourceId} · {c.revision}
-        {c.slide ? " · Slide " + c.slide : c.page && " · Page " + c.page}
-      </p>
-      <div className="whitespace-pre-wrap rounded-xl bg-[var(--tint)] p-4 text-[17px] leading-7">
-        {c.excerpt}
-      </div>
-      <small>Revision fingerprint · {c.fingerprint}</small>
-      <small>
-        Claim unverified. Check whether this excerpt supports the claim.
-      </small>
-      {c.url?.startsWith("https://") ? (
-        <a className="underline" rel="noreferrer" target="_blank" href={c.url}>
-          Open source
-        </a>
-      ) : (
-        <small>Reconnect source to view the original file</small>
-      )}
-    </blockquote>
+    <figure className="grid gap-2">
+      <figcaption className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <strong>[{number}]</strong>
+        {source && <span>{source}</span>}
+        {location && <strong>{location}</strong>}
+      </figcaption>
+      <blockquote className="whitespace-pre-wrap rounded-r-xl border-l-2 border-[var(--accent)] bg-[var(--tint)] px-4 py-3 text-[17px] leading-7">
+        {citation.excerpt}
+      </blockquote>
+    </figure>
   );
 }
 export function Reader({
@@ -52,51 +44,30 @@ export function Reader({
   guide: SavedGuide;
   close: () => void;
 }) {
-  const [focused, setFocused] = useState(false);
-  useLayoutEffect(() => {
-    if (!focused) return;
-    function escape(event: KeyboardEvent) {
-      if (
-        event.key === "Escape" &&
-        !event.repeat &&
-        !event.defaultPrevented &&
-        !hasOpenOverlay()
-      )
-        setFocused(false);
-    }
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
-  }, [focused]);
   const savedIndex = guide.readingVersion ?? guide.versions.length - 1;
   const [index, setIndex] = useState(savedIndex);
   return (
-    <div className="reader grid min-w-0 gap-4" data-focus={focused}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="reader-nav flex flex-wrap items-center gap-3">
-          <button className="link" onClick={close}>
-            Back to library
-          </button>
-          <select
-            className="max-w-full"
-            aria-label="Guide version"
-            value={index}
-            onChange={(e) => setIndex(Number(e.target.value))}
-          >
-            {guide.versions.map((_, i) => (
-              <option key={i} value={i}>
-                {guide.versions[i].conflictTitle
-                  ? "Conflict · " + guide.versions[i].conflictTitle
-                  : i
-                    ? "Version " + (i + 1)
-                    : "Original guide"}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button variant="secondary" onClick={() => setFocused(!focused)}>
-          {focused ? <Minimize2 /> : <Maximize2 />}
-          {focused ? "Exit focus mode" : "Focus mode"}
-        </Button>
+    <div className="reader grid min-w-0 gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="link" onClick={close}>
+          Back to library
+        </button>
+        <select
+          className="max-w-full"
+          aria-label="Guide version"
+          value={index}
+          onChange={(e) => setIndex(Number(e.target.value))}
+        >
+          {guide.versions.map((_, i) => (
+            <option key={i} value={i}>
+              {guide.versions[i].conflictTitle
+                ? "Conflict · " + guide.versions[i].conflictTitle
+                : i
+                  ? "Version " + (i + 1)
+                  : "Original guide"}
+            </option>
+          ))}
+        </select>
       </div>
       <h1 className="leading-tight">{guide.title}</h1>
       <ReadingPane
@@ -153,6 +124,17 @@ function ReadingPane({
   }
 
   const { citations, content } = version;
+  const sources = new Map(
+    citations.map(({ sourceId, name }) => [sourceId, name.replace(/^\d+ · /, "")]),
+  );
+  const sourceLabels = new Map<string, string>();
+  if (sources.size > 1) {
+    const names = [...sources.values()];
+    [...sources].forEach(([id, name], index) => {
+      const duplicate = names.indexOf(name) !== names.lastIndexOf(name);
+      sourceLabels.set(id, duplicate ? `Source ${index + 1} · ${name}` : name);
+    });
+  }
   const blocks = version.sections ?? [content];
   const references = blocks.map((): number[] => []);
   citations.forEach((citation, number) =>
@@ -313,11 +295,6 @@ function ReadingPane({
                     </button>
                   ))}
                 </div>
-                <small>
-                  {references[i].length
-                    ? "Claim unverified · Compare with cited evidence."
-                    : "Missing evidence for this section."}
-                </small>
                 <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">
                   Study progress{" "}
                   <select
@@ -359,12 +336,18 @@ function ReadingPane({
             <div className="grid gap-8 p-5">
               {selected === "all" ? (
                 citations.map((c, i) => (
-                  <Evidence key={i} citation={c} number={i + 1} />
+                  <Evidence
+                    key={i}
+                    citation={c}
+                    number={i + 1}
+                    source={sourceLabels.get(c.sourceId)}
+                  />
                 ))
               ) : (
                 <Evidence
                   citation={citations[selected]}
                   number={selected + 1}
+                  source={sourceLabels.get(citations[selected].sourceId)}
                 />
               )}
             </div>

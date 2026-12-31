@@ -96,7 +96,7 @@ test("Canvas selection stays local through review and quick creation", async ({
       site.getByRole("textbox", { name: "Instructions" }),
     ).toHaveValue("Compare trees");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(site.getByText("Save offline outline")).toBeDisabled();
+    await expect(site.getByText("Create on this device")).toBeDisabled();
     await site.getByLabel(/Accept omissions/).check();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByRole("button", { name: "Back", exact: true }).click();
@@ -104,7 +104,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await reviewMaterials(site);
     await expect(site.getByLabel(/Accept omissions/)).not.toBeChecked();
     await site.getByRole("button", { name: "Back", exact: true }).click();
-    await site.getByLabel("Generation mode").selectOption("ai");
+    await site.getByLabel("How to create").selectOption("ai");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site.getByLabel(/Accept omissions/).check();
     await site.getByLabel(/I confirm/).check();
@@ -163,9 +163,8 @@ test("Canvas selection stays local through review and quick creation", async ({
     );
     expect(submissions).toEqual(["POST", "POST"]);
     expect(disclosed).toBe(false);
-    await expect(site.locator("blockquote a").first()).toHaveAttribute(
-      "href",
-      "https://elearn.ucr.edu/courses/42/pages/notes",
+    await expect(site.getByRole("dialog", { name: "Evidence" }).locator("figcaption")).toHaveText(
+      "[1]",
     );
   } finally {
     await context.close();

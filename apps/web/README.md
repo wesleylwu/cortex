@@ -4,9 +4,8 @@ From the repository root, run `pnpm install` and `pnpm web`, then open
 http://localhost:3000. The website opens the account page. Configure the
 private pilot below to sign in and use the workspace.
 
-Open Settings for themes. Press ⌘ / or Ctrl / for shortcuts. Use ⌘ K or Ctrl K to
-search by title, course or excerpt. Type a destination such as Library
-and press Enter to go there.
+Open Settings for themes. Use **Search workspace** to find guides, courses
+and destinations.
 
 Run `pnpm test:web` with Chrome installed. The packaged Canvas test also needs `pnpm --dir apps/extension exec playwright install chromium --no-shell`. It builds a separate fixture extension in `apps/extension/.output/fixture`. Playwright starts an isolated
 local server on port 3181. Run `pnpm --dir apps/web build` for a production
@@ -23,22 +22,17 @@ key for library access and account deletion. Browsers cannot call the database
 function directly. Each account has a revisioned snapshot and a separate
 IndexedDB cache. Deleting the Auth user cascades to the snapshot.
 
-Choose **Open library**. New offline outlines, their copies, evidence and
-reading progress stay in this browser until deletion or sign-out. Look for
+Choose **Open library**. Guides created **On this device**, their citation
+excerpts and reading progress stay in this browser until deletion or sign-out. Look for
 **This device only**. Course names and organization still sync. Older builds
 did not mark offline outlines. The upgrade recognizes unsynced outlines by
 their section title claims. It cannot retract previously uploaded copies.
 Review existing synced guides and permanently delete unwanted copies from
 Trash after saving any material you need separately.
 
-Press Command or Control K to search and enter a destination such as Home.
-Command or Control / lists commands. Press [ to toggle the course sidebar
-and N to create a guide outside text fields.
-
-Other saved guides, evidence excerpts, progress, course
-organization, library theme and explicitly saved templates sync automatically.
-**Save template** stores the guide settings without instructions. Original
-files and private drafts stay in this browser. Use a private browser profile
+Other saved guides, evidence excerpts, progress, course organization, theme
+and default guide format sync automatically. Original files and private drafts
+stay in this browser. Use a private browser profile
 because anyone with access to site storage can inspect local data.
 
 For offline restarts use a production build on HTTPS or localhost. Visit
@@ -82,7 +76,11 @@ or use Independent study. This browser keeps one draft per account and
 course, including notes, settings, file references and exclusions. Use
 a private browser profile. Anyone with access to site storage can read
 these drafts. Reconnect each PDF after reopening. A different file needs
-a new selection. The offline outline requires no generation server.
+a new selection. Choose **Notes** for a fuller guide or **Cheat sheet** for
+a compact review. Add instructions if you want to focus on a topic.
+
+**On this device** pulls passages from your materials without a generation
+server. **Gemini** writes from public or synthetic material you approve sending.
 
 For local tests, use only synthetic or public material. Set the same
 random CORTEX_WEB_SECRET in the Next.js and FastAPI server environments.
@@ -97,10 +95,9 @@ They use fictional PDFs and do not require a Gemini key.
 ## Read a saved guide
 
 Open a guide from the library. Expand **Contents** to jump between sections.
-Select a numbered citation to compare its saved excerpt and revision with
-the guide. Escape returns focus to the reference. You can inspect excerpts
-without reconnecting the original file. A genuine excerpt can contradict
-the generated text, so claims remain flagged for review.
+Select a numbered citation to see the supporting excerpt and its page or slide
+when available. Guides with multiple sources also show the source name.
+Escape returns focus to the reference.
 
 The reader saves your place when scrolling stops. Choose
 **Understood** or **Needs review** separately for each section. Each guide
