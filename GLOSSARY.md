@@ -15,7 +15,7 @@ A **resource** linked from another **resource**. A page and the slides it links 
 _Avoid_: Subpage
 
 **Selection**:
-The set of **resources** a student has chosen for a **study guide** in one course. A resource counts once even if the student selects it through several links.
+The set of **resources** a student has chosen for a **study guide**. A Canvas selection comes from one **course**. A resource counts once even if the student selects it through several links.
 _Avoid_: Queue, batch
 
 **Selection review**:
@@ -86,10 +86,13 @@ The period in which a student takes a group of courses, such as Winter 2027.
 A class taken in one **academic term**. Taking the same class again in another term creates a separate course.
 
 **Study workspace**:
-The place where a student creates, organizes and reads **study guides** across courses.
+The place where a student creates, organizes and reads **study guides**.
 
 **Library**:
-The collection of a student's saved **study guides** across courses.
+The collection of a student's saved **study guides** and **folders**.
+
+**Folder**:
+A named place a student creates in the **library** to hold **study guides**. A guide can live directly in the library or in one folder.
 
 **Reading progress**:
 How far a student has read in a **study guide**, including where they left off.
