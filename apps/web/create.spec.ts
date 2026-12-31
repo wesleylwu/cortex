@@ -27,6 +27,11 @@ test("private outline resumes locally and reopens with evidence", async ({
   ).toBeDisabled();
   await page.getByLabel("Paste notes").fill("A private canopy survey.");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const formats = page.getByRole("group", { name: "Guide format" });
+  await expect(formats.getByRole("button")).toHaveText(["Notes", "Cheat sheet"]);
+  await expect(formats.getByRole("button", { name: "Notes", pressed: true })).toBeVisible();
+  await expect(page.getByLabel("How to create")).toHaveValue("offline");
+  await formats.getByRole("button", { name: "Cheat sheet" }).click();
   await page
     .getByRole("textbox", { name: "Instructions" })
     .fill("Compare trees");
@@ -36,7 +41,8 @@ test("private outline resumes locally and reopens with evidence", async ({
     "Compare trees",
   );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByText("Save offline outline").click();
+  await page.getByText("Create on this device").click();
+  await expect(page.getByText("• A private canopy survey.")).toBeVisible();
   await expect(page.getByText("Citations")).toBeVisible();
   expect(sent).toEqual([]);
 });
@@ -126,11 +132,17 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   ]);
   await page.reload();
   await page.getByText("Citations").click();
-  await expect(page.getByText(/1 · same.pdf .*Page 2/)).toBeVisible();
-  await expect(page.getByText(/2 · same.pdf .*Page 3/)).toBeVisible();
+  const citations = page.getByRole("dialog", { name: "Evidence" });
+  for (const [source, location] of [
+    ["Source 1 · same.pdf", "Page 2"],
+    ["Source 2 · same.pdf", "Page 3"],
+  ]) {
+    const entry = citations.locator("figure").filter({ hasText: source });
+    await expect(entry.getByText(location, { exact: true })).toBeVisible();
+  }
   await expect(
-    page.getByText("Synthetic sunlight.", { exact: true }),
-  ).toBeVisible();
+    citations.locator("blockquote").filter({ hasText: "Synthetic sunlight." }),
+  ).toHaveText("Synthetic sunlight.");
 });
 
 test("drafts follow the pilot and course across a browser restart", async ({
@@ -148,7 +160,7 @@ test("drafts follow the pilot and course across a browser restart", async ({
     await start(first);
     await first.getByLabel("Paste notes").fill("CORTEX / private research");
     await reviewMaterials(first);
-    await first.getByText("Save offline outline").click();
+    await first.getByText("Create on this device").click();
     await expect(first.getByLabel("Guide text")).toContainText(
       "CORTEX / private research",
     );
@@ -172,7 +184,15 @@ test("drafts follow the pilot and course across a browser restart", async ({
     await expect(first.getByLabel("Paste notes")).toHaveValue("");
     await first.getByLabel("Paste notes").fill("Biology notes");
     await first.getByRole("button", { name: "Continue", exact: true }).click();
-    await first.getByRole("button", { name: "Exam Prep" }).click();
+    await first.evaluate(() => {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith('["creation",')) continue;
+        const draft = JSON.parse(localStorage.getItem(key)!);
+        if (draft.notes !== "Biology notes") continue;
+        draft.settings = { ...draft.settings, template: "Exam Prep", depth: "Detailed" };
+        localStorage.setItem(key, JSON.stringify(draft));
+      }
+    });
     await context.close();
     context = await launch();
     const page = await context.newPage();
@@ -184,7 +204,7 @@ test("drafts follow the pilot and course across a browser restart", async ({
     await expect(page.getByLabel("Paste notes")).toHaveValue("Biology notes");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Detailed", pressed: true }),
+      page.getByRole("button", { name: "Notes", pressed: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page
@@ -212,7 +232,7 @@ test("drafts follow the pilot and course across a browser restart", async ({
 // Deliberately corrupt the response after API verification to exercise
 // the browser's independent citation checks. The timeout case above uses
 // the real failed-job response from FastAPI.
-test("reject bad evidence and flag a real quote contradicting the claim", async ({
+test("reject bad evidence and show the verified excerpt", async ({
   page,
 }) => {
   await start(page);
@@ -257,9 +277,9 @@ test("reject bad evidence and flag a real quote contradicting the claim", async 
   await submit([{ passage: 0, excerpt }]);
   await page.getByRole("button", { name: "Citation 1" }).click();
   const evidence = page.getByRole("dialog");
-  await expect(evidence.getByText(/Shade increases growth/)).toBeVisible();
-  await expect(evidence.getByText(excerpt)).toBeVisible();
-  await expect(evidence.getByText(/Claim unverified/)).toBeVisible();
+  await expect(page.getByLabel("Guide text").getByText("Shade increases growth.")).toBeVisible();
+  await expect(evidence.locator("blockquote")).toHaveText(excerpt);
+  await expect(evidence.locator("figcaption")).toHaveText("[1]");
 });
 
 test("report a selected page missing from otherwise genuine evidence", async ({
@@ -316,7 +336,7 @@ test("accepted generation survives closing Chrome and saves once", async ({
     await start(page);
     await page.getByLabel("Paste notes").fill("Synthetic sunlight.");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page.getByLabel("Generation mode").selectOption("ai");
+    await page.getByLabel("How to create").selectOption("ai");
     await page
       .getByRole("textbox", { name: "Instructions" })
       .fill("Delay fixture");
@@ -353,7 +373,7 @@ test("a second tab cannot replace a pending guide and cancellation keeps the dra
       .getByLabel("Paste notes")
       .fill("Public example for cancellation.");
     await tab.getByRole("button", { name: "Continue", exact: true }).click();
-    await tab.getByLabel("Generation mode").selectOption("ai");
+    await tab.getByLabel("How to create").selectOption("ai");
     await tab
       .getByRole("textbox", { name: "Instructions" })
       .fill("Delay fixture");
@@ -392,7 +412,7 @@ test("monthly exhaustion blocks submission while saved guides remain readable", 
   await start(page);
   await page.getByLabel("Paste notes").fill("Fictional sunlight.");
   await reviewMaterials(page);
-  await page.getByText("Save offline outline").click();
+  await page.getByText("Create on this device").click();
   await page.getByText("Back to library").click();
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("Synthetic rainfall.");

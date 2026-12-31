@@ -208,7 +208,6 @@ export type Action =
   | "Open"
   | "Favorite"
   | "Pin"
-  | "Duplicate"
   | "Rename"
   | "Move to trash"
   | "Restore"
@@ -251,15 +250,6 @@ export async function applyGuideAction(
       switch (action) {
         case "Open":
           await guides.update(id, { opened: Date.now() });
-          break;
-        case "Duplicate":
-          await guides.add({
-            ...guide,
-            id: crypto.randomUUID(),
-            title: guide.title + " (copy)",
-            opened: undefined,
-            created: Date.now(),
-          });
           break;
         case "Favorite":
           await guides.update(id, { favorite: !guide.favorite });

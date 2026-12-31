@@ -19,10 +19,10 @@ Use deeper shades for contrast where needed. Pair status color with labels and L
 
 The collapsible white sidebar contains Create study guide, Home, Library, Courses, Favorites, Recent, course shortcuts, Trash, Settings and account controls. Use subtle borders and a blush active state. Compact white guide cards show a pastel course accent, course, title, last opened date, source count, reading progress, favorite and actions.
 
-Use visible keyboard focus, accessible names and announced status changes. Support Command K for search and commands, Command / for shortcuts, and Control equivalents on Windows. Use [ for sidebar collapse, Escape for dismissal and N for creation. Disable single-key shortcuts in text fields.
+Use visible keyboard focus, accessible names and announced status changes. Keep dialogs and search operable with standard keyboard navigation.
 
 Use subtle hover, sidebar, navigation, progress and success transitions. Honor reduced motion. Include empty, loading, partial, offline and error states. Reserve skeletons for actual loading.
 
 ## Website home
 
-Use the [approved A and C combination](dashboard/Home.png) as the visual direction. Keep A’s white canvas, personalized greeting and compact guide cards under **Continue studying**. Give each card a pastel course header from C. Below, offer **Recent**, **In progress**, **Favorites** and a filter control above the guide list.
+Use the [approved A and C combination](dashboard/Home.png) as the visual direction. Keep A’s white canvas, personalized greeting and pastel course accents from C. Offer **Recent**, **Favorites** and a course filter above the guide list.

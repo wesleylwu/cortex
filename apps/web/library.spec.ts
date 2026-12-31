@@ -62,8 +62,8 @@ test("reopen evidence and original after restarting Chrome", async ({
     await expect(
       page.getByText("Saplings tolerate shade.", { exact: true }),
     ).toBeVisible();
-    await expect(page.getByText(/Trees.*v2.*7/)).toBeVisible();
-    await expect(page.getByText(/fictional-oak-2026/)).toBeVisible();
+    await expect(page.getByText("Page 7", { exact: true })).toBeVisible();
+    await expect(page.getByText(/fictional-oak-2026/)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.getByLabel("Guide version").selectOption("0");
     await page.getByText("Back to library").click();
@@ -103,7 +103,7 @@ test("search content and combine filters across views", async ({ page }) => {
   ]);
 });
 
-test("manage an independent copy and expire trash at 30 days", async ({
+test("manage a guide and expire trash at 30 days", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-12-01T12:00Z"));
@@ -113,10 +113,11 @@ test("manage an independent copy and expire trash at 30 days", async ({
     page
       .locator("article:has(h3):not(:has(article))")
       .filter({ has: page.getByRole("heading", { name, exact: true }) });
-  const original = card("Forest ecology");
-  await guideAction(page, "Duplicate", original);
-  const copy = card("Forest ecology (copy)");
-  await guideAction(page, "Rename", copy);
+  const original = card("Dynamics");
+  const ecology = card("Forest ecology");
+  await ecology.getByRole("button", { name: /Guide actions/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Duplicate" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Rename" }).click();
   await fillGuideTitle(page, "Field notes");
   const notes = card("Field notes");
   await notes.getByLabel(/^Favorite /).click();
@@ -236,7 +237,8 @@ test("resume moved work after restart and find archived courses", async ({
   await expect(recent).toContainText("2 cited sources");
   await expect(recent).toContainText("Last opened");
   const list = page.locator(".guide-list").getByText("Forest ecology");
-  for (const name of ["In progress", "Favorites", "Recent"]) {
+  await expect(page.getByRole("button", { name: "In progress" })).toHaveCount(0);
+  for (const name of ["Favorites", "Recent"]) {
     await page.getByRole("button", { name, exact: true }).last().click();
     await expect(list).toHaveCount(name === "Favorites" ? 0 : 1);
   }
@@ -318,28 +320,26 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await enter(page);
   await seed(page);
   await page.getByText("Forest ecology").click();
-  await page.getByRole("button", { name: "Focus mode" }).click();
-  await expect(page.getByText("Back to workspace")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Focus mode" })).toHaveCount(0);
   const cite = page.getByRole("button", { name: "Citation 2", exact: true });
   await cite.focus();
   const before = await cite.boundingBox();
   await page.context().setOffline(true);
   await cite.press("Enter");
   const evidence = page.getByRole("dialog", { name: "Evidence" });
-  await expect(evidence.getByText(/Trees.*v3.*Slide 4/)).toBeInViewport();
+  await expect(evidence.getByText("Slide 4", { exact: true })).toBeInViewport();
+  await expect(evidence.getByText("Source 2 · Trees")).toBeVisible();
   await expect(
     evidence.getByText("Saplings cannot tolerate shade."),
   ).toBeVisible();
-  await expect(evidence.getByText(/Claim unverified/)).toBeVisible();
+  await expect(evidence.getByText(/Claim unverified|Revision fingerprint/)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(cite).toBeFocused();
   expect(await cite.boundingBox()).toEqual(before);
-  await expect(page.getByText("Back to workspace")).toBeHidden();
-  await page.keyboard.press("Escape");
   await expect(page.getByText("Back to workspace")).toBeVisible();
 });
 
-test("a completed guide reopens at the end outside focus mode", async ({
+test("a completed guide reopens at the end after a reload", async ({
   page,
 }) => {
   await enter(page);
@@ -353,7 +353,6 @@ test("a completed guide reopens at the end outside focus mode", async ({
     page.getByRole("button", { name: /3. Canopy gaps/ }),
   ).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 1100 });
-  await page.getByRole("button", { name: "Focus mode" }).click();
   await page.getByLabel("Guide text").press("End");
   await expect(page.getByText("100% read")).toBeVisible();
   await page.reload();
@@ -363,54 +362,29 @@ test("a completed guide reopens at the end outside focus mode", async ({
   ).toBeInViewport();
 });
 
-test("signed-in shortcuts navigate without interrupting typing", async ({
+test("Courses keeps sidebar course links and workspace search still works", async ({
   page,
 }) => {
   await enter(page);
+  await seed(page);
   const sidebar = page.getByRole("navigation", { name: "Library sidebar" });
-  for (const name of [
-    "Create study guide",
-    "Recent",
-    "Favorites",
-    "Library",
-    "Settings",
-    "Trash",
-    "Courses",
-  ]) {
-    await expect(
-      sidebar.getByRole("button", { name, exact: true }),
-    ).toBeVisible();
-  }
-  await sidebar.getByText("Home", { exact: true }).click();
-  await page.keyboard.press("[");
-  await expect(sidebar).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: "Open sidebar" }),
-  ).toBeFocused();
-  await page.keyboard.press("Control+k");
-  const search = page.getByRole("combobox", {
-    name: "Guides, courses and actions",
-  });
-  await expect(search).toBeFocused();
-  await page.keyboard.type("n[");
-  await expect(search).toHaveValue("n[");
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Meta+/");
-  await expect(
-    page.getByRole("dialog", { name: "Keyboard shortcuts" }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.keyboard.press("Meta+k");
-  await expect(search).toBeFocused();
-  await page.keyboard.type("Trash");
-  await page.keyboard.press("Enter");
+  const courses = sidebar.getByRole("button", { name: "Courses", exact: true });
+  const bio = sidebar.getByRole("button", { name: "BIO · Fall", exact: true });
+  await expect(bio).toBeVisible();
+  await courses.click();
+  await expect(courses).toHaveAttribute("aria-current", "page");
+  await expect(bio).toBeVisible();
+  await bio.click();
+  await expect(page.getByRole("heading", { name: "BIO · Fall", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Search workspace" }).click();
+  const search = page.getByRole("combobox", { name: "Guides, courses and actions" });
+  await search.fill("Trash");
+  await search.press("Enter");
   await expect(page.getByText("Trash is empty")).toBeVisible();
-  await page.keyboard.press("n");
-  await expect(page.getByLabel("Paste notes")).toBeVisible();
 });
 
-test("personal study defaults apply to new guides and reset per-guide overrides", async ({
+test("the default format applies to new guides and can be overridden", async ({
   page,
 }) => {
   await enter(page);
@@ -436,25 +410,16 @@ test("personal study defaults apply to new guides and reset per-guide overrides"
       body: await page.screenshot(),
       contentType: "image/png",
     });
-  await dialog.getByRole("button", { name: "Detailed" }).click();
+  await dialog.getByRole("button", { name: "Cheat sheet" }).click();
   await dialog.getByText("Save defaults").click();
   await expect(dialog.getByRole("status")).toContainText("Defaults saved");
   await page.keyboard.press("Escape");
   await page.reload();
-  const drawer = page.getByLabel("Open sidebar");
-  await drawer.click();
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeFocused();
-  await drawer.click();
+  await page.getByLabel("Open sidebar").click();
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("Personal preferences");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  const detailed = page.getByRole("button", {
-    name: "Detailed",
-    pressed: true,
-  });
-  await expect(detailed).toBeVisible();
-  await page.getByRole("button", { name: "Concise" }).click();
-  await page.getByText("Reset to defaults").click();
-  await expect(detailed).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cheat sheet", pressed: true })).toBeVisible();
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Notes", pressed: true })).toBeVisible();
 });

@@ -36,8 +36,14 @@ A structured synthesis of selected course materials for review, with **citations
 _Avoid_: Summary, report
 
 **Guide template**:
-A starting set of choices for the structure, level of detail, and content of a **study guide**. Students can adjust these choices before generation.
+A starting set of choices for the structure, level of detail, and content of a **study guide** in the Canvas extension. Students can adjust these choices before generation.
 _Avoid_: Guide type
+
+**Notes**:
+A **study guide** format for reviewing related ideas with short explanations grouped by topic.
+
+**Cheat sheet**:
+A **study guide** format for quickly looking up key facts, terms, and formulas.
 
 **Original guide**:
 The first generated version of a **study guide**, preserved through student edits and section regeneration.

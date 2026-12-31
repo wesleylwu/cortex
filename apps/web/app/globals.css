@@ -136,8 +136,7 @@ svg {
 }
 .toolbar label,
 .library-filters input,
-select,
-kbd {
+select {
   padding: 10px 14px;
   background: var(--tint);
   border: 1px solid var(--line);
@@ -151,12 +150,6 @@ input {
   width: 100%;
   min-width: 0;
   color: var(--ink);
-}
-kbd {
-  padding: 1px 6px;
-  white-space: nowrap;
-  background: var(--paper);
-  border-radius: 5px;
 }
 .heading {
   justify-content: space-between;
@@ -472,9 +465,6 @@ nav i {
   .toolbar small {
     width: 70px;
     font-size: 11px;
-  }
-  kbd {
-    display: none;
   }
   main {
     padding: 20px 4%;
@@ -1011,6 +1001,9 @@ article header button:enabled:hover {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+.formats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .steps li,
 .formats button,
 .drop-zone,
@@ -1092,9 +1085,6 @@ article header button:enabled:hover {
     font-size: 13px;
     text-align: center;
   }
-  .formats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .modal.creator-preview {
     padding: 14px;
   }
@@ -1103,29 +1093,9 @@ article header button:enabled:hover {
   }
 }
 
-.creator .tabs {
-  background: var(--tint);
-  padding: 4px;
-  gap: 4px;
-  border-radius: 12px;
-  margin: 0;
-}
-.creator .tabs button {
-  justify-content: center;
-  flex: 1;
-  border-radius: 9px;
-  border: 1px solid transparent;
-}
-.creator .tabs [aria-pressed="true"] {
-  background: var(--paper);
-  border-color: var(--accent);
-}
 .creator .formats button {
   font-size: 14px;
   padding-inline: 6px;
-}
-.creator .formats button:last-child {
-  grid-column: span 2;
 }
 .creator textarea {
   min-height: 120px;
@@ -1135,17 +1105,10 @@ article header button:enabled:hover {
   position: absolute;
 }
 
-.workspace-links:has(~ .reader[data-focus="true"]),
-.reader[data-focus="true"] :is(.reader-nav, .contents-list) {
-  display: none;
-}
 .guide-text {
   max-width: 700px;
   max-height: 65dvh;
   overscroll-behavior: contain;
-}
-.reader[data-focus="true"] .guide-text {
-  max-height: max(65dvh, 100dvh - 215px);
 }
 .contents-list {
   margin-bottom: 12px;

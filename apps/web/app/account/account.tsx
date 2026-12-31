@@ -222,7 +222,7 @@ function Workspace({
       !(await confirmAction({
         title: "Sign out?",
         warning:
-          "Signing out discards offline outlines, local drafts, pending job recovery data and any unsynced changes on this device.",
+          "Signing out discards guides created on this device, local drafts, pending job recovery data and any unsynced changes.",
         submit: "Discard and sign out",
       }))
     )

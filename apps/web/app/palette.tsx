@@ -53,7 +53,6 @@ export function Palette({
         <button className="workspace-search" aria-label="Search workspace">
           <Search />
           <span>Search workspace</span>
-          <kbd>⌘ K</kbd>
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

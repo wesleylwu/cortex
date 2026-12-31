@@ -146,18 +146,10 @@ test("a second profile merges offline edits and cannot restore a permanently del
       .fill("Do not synchronize my private draft");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByLabel("Instructions").fill("private instructions");
-    await page.getByRole("button", { name: "Detailed" }).click();
-    await page.getByText("Save template").click({ timeout: 3000 });
-    await page.getByRole("dialog").getByLabel("Template name").fill("Midterm");
-    await page.getByRole("dialog").getByLabel("Template name").press("Enter");
     await other.getByText("Create study guide", { exact: true }).click();
     await expect(other.getByLabel("Paste notes")).toHaveValue("");
     await other.getByLabel("Paste notes").fill("Example");
     await other.getByRole("button", { name: "Continue", exact: true }).click();
-    await other.getByLabel("Saved presets").selectOption({ label: "Midterm" });
-    await expect(
-      other.getByRole("button", { name: "Detailed", pressed: true }),
-    ).toBeVisible();
     await expect(other.getByLabel("Instructions")).toHaveValue("");
     await other.getByRole("button", { name: "Back", exact: true }).click();
     await expect(other.getByLabel("Paste notes")).toHaveValue("Example");
@@ -243,7 +235,7 @@ test("deleting before the first upload is acknowledged survives reconnect", asyn
   expect((await result.json()).library.guides).toHaveLength(1);
 });
 
-test("offline outlines and their copies stay on this device during successful sync", async ({
+test("on-device guides stay private during successful sync", async ({
   page,
 }) => {
   await login(page, "private");
@@ -280,12 +272,8 @@ test("offline outlines and their copies stay on this device during successful sy
   await page.getByRole("button", { name: "Create study guide" }).click();
   await page.getByLabel("Paste notes").fill("A private canopy survey.");
   await reviewMaterials(page);
-  await page.getByText("Save offline outline").click();
+  await page.getByText("Create on this device").click();
   await page.getByText("Back to library").click();
-  await guideAction(page, "Duplicate");
-  await expect(
-    page.getByText("Study guide (copy)", { exact: true }),
-  ).toBeVisible();
   const synced = page.waitForResponse(
     (r) =>
       r.url().includes("/api/library?") &&
@@ -298,7 +286,7 @@ test("offline outlines and their copies stay on this device during successful sy
   await synced;
   expect(uploads.join("")).not.toContain("private canopy");
   await page.reload();
-  await page.getByText("Study guide (copy)", { exact: true }).click();
+  await page.getByText("Study guide", { exact: true }).click();
   await page.getByText("Citations").click();
   await expect(
     page.getByText("A private canopy survey.", { exact: true }).first(),

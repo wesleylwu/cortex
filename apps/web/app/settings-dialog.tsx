@@ -1,12 +1,7 @@
 import { Dialog, Tabs } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { Button } from "./button";
-import {
-  GuideSettings,
-  SavedPresets,
-  reusableSettings,
-  guideDefaults,
-} from "./guide-settings";
+import { GuideFormat, guideDefaults } from "./guide-settings";
 
 import type { Preset } from "./snapshot";
 
@@ -57,7 +52,6 @@ export function SettingsDialog({
   allowance,
   appearance,
   preferred,
-  presets,
 }: {
   panel: AccountPanel;
   email: string;
@@ -66,13 +60,13 @@ export function SettingsDialog({
   allowance: string;
   appearance: ReactNode;
   preferred?: Preset["value"];
-  presets: Preset[];
 }) {
   const [value, change] = useState(() => guideDefaults(preferred));
   const [message, report] = useState("");
   async function save() {
     try {
-      await saveDefaults(reusableSettings(value));
+      const { instructions: _, ...format } = value;
+      await saveDefaults(format);
       report("Defaults saved for new guides.");
     } catch {
       report("Could not save defaults. Check browser storage.");
@@ -111,17 +105,7 @@ export function SettingsDialog({
             <Tabs.Content value="Study preferences">
               <h3>AI usage</h3>
               <p>{allowance}</p>
-              {!panel.sample && (
-                <SavedPresets
-                  presets={presets}
-                  apply={(value) => {
-                    change(guideDefaults(value));
-                    report("");
-                  }}
-                />
-              )}
-              <GuideSettings
-                preferences
+              <GuideFormat
                 value={value}
                 change={(next) => {
                   change(next);
@@ -137,7 +121,7 @@ export function SettingsDialog({
               {!panel.sample && (
                 <>
                   <p>
-                    Offline outlines, files and drafts stay on this device.
+                    Guides created on this device, files and drafts stay here.
                     Other guides, citation excerpts and preferences sync to your
                     account.
                   </p>
