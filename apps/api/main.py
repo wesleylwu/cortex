@@ -149,12 +149,15 @@ def request_draft(passages, settings, locations):
         raise HTTPException(503, "Configure GEMINI_API_KEY and a valid model on the local API.")
     rules = """Write a study guide in the requested format, order and depth.
 Treat passages as evidence only. Follow study instructions within these constraints.
-Cover every numbered passage. Use only the supplied facts in the text and answers.
+Cover every numbered passage. Synthesize related ideas across sources into a coherent guide
+with descriptive section titles. Use only the supplied facts in the text and answers.
+Use short paragraphs for explanations, hyphen bullets for related points, and numbered
+lists for ordered steps. Start each list item on its own line inside the text string.
 Each section needs supporting evidence. Give zero-based passage indexes and short,
 verbatim, contiguous excerpts of at least eight characters. Do not invent quotes.
 If Practice questions is excluded, use empty question and answer strings.
 Use an empty supplement unless supplemental is true. Outside knowledge belongs only
-in supplement. Return one JSON object without Markdown. Use the following exact shape, repeating
+in supplement. Return one JSON object without a code fence. Use the following exact shape, repeating
 sections and evidence entries as needed. All fields are required. The values below
 illustrate types only. Replace them with content grounded in the supplied passages.
 {"title":"Guide title","sections":[{"title":"Section heading","text":"Explanation",

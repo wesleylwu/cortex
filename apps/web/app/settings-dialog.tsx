@@ -125,7 +125,7 @@ export function SettingsDialog({
             </Tabs.Content>
             <Tabs.Content value="Data & privacy">
               <h3>Storage and sync</h3>
-              <p role="status">{sync}</p>
+              {sync && <p role="status">{sync}</p>}
               {!panel.sample && (
                 <>
                   <p>

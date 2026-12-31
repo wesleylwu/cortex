@@ -42,7 +42,7 @@ async function login(page: Page, name = "sync") {
       })
     ).json(),
   );
-  await page.getByLabel("Profile menu").waitFor();
+  await page.getByLabel("Account menu").waitFor();
 }
 test("a second profile merges offline edits and cannot restore a permanently deleted copy", async ({
   page,
@@ -54,10 +54,7 @@ test("a second profile merges offline edits and cannot restore a permanently del
   await seed(page, pilots.sync);
   await page.getByRole("button", { name: "Dark mode" }).click();
   await page.getByText("Forest ecology").click();
-  await page
-    .getByLabel("Study progress for Canopy gaps")
-    .selectOption("Understood");
-  await expect(page.getByText("1 of 4 understood")).toBeVisible();
+  await page.getByRole("button", { name: /3. Canopy gaps/ }).press("Enter");
   await page.getByText("Back to library").click();
   const other = await browser.newPage({ baseURL });
   try {
@@ -66,8 +63,8 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await expect(other.getByRole("button", { name: "Light mode" })).toBeVisible();
     await other.getByText("Forest ecology").click();
     await expect(
-      other.getByLabel("Study progress for Canopy gaps"),
-    ).toHaveValue("understood", { timeout: 10000 });
+      other.getByRole("heading", { name: "Canopy gaps" }),
+    ).toBeInViewport({ timeout: 10000 });
     await other.getByText("Citations").click();
     await expect(
       other.getByText("Saplings tolerate shade.", { exact: true }),
@@ -111,9 +108,11 @@ test("a second profile merges offline edits and cannot restore a permanently del
       .toContainEqual(expect.objectContaining({ title: "Online title" }));
     await other.context().setOffline(false);
     await other.getByText("Online title").click();
-    await expect(other.getByLabel("Guide version")).toContainText(
-      "Conflict · Offline title",
-    );
+    await expect(other.getByLabel("Guide version")).toHaveCount(0);
+    await expect.poll(remote).toContainEqual(expect.objectContaining({
+      title: "Online title",
+      versions: expect.arrayContaining([expect.objectContaining({ conflictTitle: "Offline title" })]),
+    }));
     await other.getByText("Back to library").click();
     await other.context().setOffline(true);
     await guideAction(page, "Move to trash");
@@ -227,12 +226,18 @@ test("deleting before the first upload is acknowledged survives reconnect", asyn
     .click();
   await expect(page.getByText("Trash is empty")).toBeVisible();
   await page.unroute("**/api/library?*");
+  const resumed = page.waitForResponse(
+    (response) => response.url().includes("/api/library?") && response.ok(),
+  );
   await page.reload();
-  await expect(page.getByText("Library synced")).toBeVisible();
-  const result = await page.request.get("/api/library?owner=" + pilots.retry, {
-    headers: { Authorization: "Bearer retry" },
-  });
-  expect((await result.json()).library.guides).toHaveLength(1);
+  await resumed;
+  await expect(page.getByText("Library synced")).toHaveCount(0);
+  await expect.poll(async () => {
+    const result = await page.request.get("/api/library?owner=" + pilots.retry, {
+      headers: { Authorization: "Bearer retry" },
+    });
+    return (await result.json()).library.guides.length;
+  }).toBe(1);
 });
 
 test("offline drafts stay private during successful sync", async ({

@@ -20,7 +20,7 @@ import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 import { Dialog } from "radix-ui";
 import { GuideCard, GuideActions } from "./guides";
-import { useRoute, visit } from "./routes";
+import { guideReturn, useRoute, visit, visitCreator, visitGuide } from "./routes";
 import { Palette } from "./palette";
 import { ActionMenu, ViewTabs } from "./controls";
 import { EmptyFolder, GuideSkeleton, Notice } from "./status";
@@ -111,9 +111,6 @@ export function Library({
   const selected = section === "guides" ? id : "";
   const folderId = section === "folders" || section === "courses" ? id : "";
   const [palette, showPalette] = useState(false);
-  function select(id: string) {
-    visit(id ? "/guides/" + encodeURIComponent(id) : "/library");
-  }
   function chooseFolder(folder: Folder) {
     closeOnPhone();
     filter("");
@@ -141,9 +138,12 @@ export function Library({
   const folder = byId.get(folderId);
   const creationFolderId = params.get("folder") ?? params.get("course");
   const creationFolder = canvas ? undefined : byId.get(creationFolderId ?? "");
+  const creationReturn = creationFolder
+    ? "/folders/" + encodeURIComponent(creationFolder.id)
+    : "/library";
   function backFromCreator() {
     if (creationFolder) chooseFolder(creationFolder);
-    else select("");
+    else visit("/library");
   }
   const items = snapshot?.items;
   const recent = (g: SavedGuide) => g.opened ?? g.created;
@@ -310,9 +310,10 @@ export function Library({
       return (b.opened ?? 0) - (a.opened ?? 0) || b.created - a.created;
     });
   const generation = useGeneration(owner, token, (id) => {
-    select(id);
+    visitGuide(id, true, creationReturn);
   });
   const guide = items?.find((g) => g.id === selected);
+  const returnTo = guide ? guideReturn() : undefined;
   const { expanded = true, expand, closeOnPhone } = useSidebar();
   const sidebar = useRef<HTMLButtonElement>(null);
 
@@ -325,9 +326,8 @@ export function Library({
     closeOnPhone();
     switch (destination) {
       case "Create study guide":
-        visit(
-          "/create" +
-            (folder ? "?folder=" + encodeURIComponent(folder.id) : ""),
+        visitCreator(
+          folder ? "?folder=" + encodeURIComponent(folder.id) : "",
         );
         break;
       case "Settings":
@@ -346,7 +346,7 @@ export function Library({
   }
 
   function openGuide(guide: SavedGuide) {
-    select(guide.id);
+    visitGuide(guide.id);
     if (guide.trashed === undefined) void handleGuideAction(guide, "Open");
   }
   const globalSearch = (
@@ -465,7 +465,7 @@ export function Library({
           <Button
             onClick={() =>
               void leaveCreator(() => {
-                select(generation.ready);
+                visitGuide(generation.ready, true, creationReturn);
                 generation.dismiss();
               })
             }
@@ -504,15 +504,19 @@ export function Library({
         <div className="workspace-links flex gap-4 flex-wrap items-center">
           <button
             className="link"
-            onClick={() => (creating ? leaveCreator() : select(""))}
+            onClick={() =>
+              returnTo ? visit(returnTo.path) : void leaveCreator()
+            }
           >
-            Back to workspace
+            {returnTo && !returnTo.generated
+              ? "Back to library"
+              : "Back to workspace"}
           </button>
           {globalSearch}
-          <small>{syncStatus}</small>
           <button className="ml-auto" onClick={signOut}>
             Sign out
           </button>
+          {syncStatus && <small>{syncStatus}</small>}
         </div>
         {notices}
         {creating ? (
@@ -525,7 +529,7 @@ export function Library({
             folder={creationFolder}
             independentDraftCourse={snapshot?.independentDraftCourse}
             close={(id) => {
-              if (id) select(id);
+              if (id) visitGuide(id, true, creationReturn);
               else void leaveCreator();
             }}
           />
@@ -535,7 +539,6 @@ export function Library({
               owner={owner}
               key={guide.id}
               guide={guide}
-              close={() => select("")}
             />
           )
         )}
@@ -716,16 +719,11 @@ export function Library({
             </button>
           )}
           {globalSearch}
-          <ActionMenu items={profileActions}>
-            <button aria-label="Profile menu">
-              <span className="avatar">{initials}</span>
-            </button>
-          </ActionMenu>
           {themeControl}
         </div>
         <div className="mx-auto max-w-[1240px] px-[5%] py-8">
           {notices}
-          <small>{syncStatus}</small>
+          {syncStatus && <small>{syncStatus}</small>}
           <h1>
             {folder
               ? folder.name
@@ -763,7 +761,7 @@ export function Library({
               ) : (
                 <GuideSkeleton />
               )}
-              <Button onClick={() => select("")}>Open library</Button>
+              <Button onClick={() => visit("/library")}>Open library</Button>
             </div>
           ) : (
             <>

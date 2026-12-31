@@ -12,7 +12,7 @@ test("a new pilot has an empty personal library", async ({ page }) => {
   await enter(page);
 });
 
-test("reopen evidence and original after restarting Chrome", async ({
+test("reopen the guide and its evidence after restarting Chrome", async ({
   baseURL,
 }, info) => {
   const launch = () =>
@@ -26,11 +26,19 @@ test("reopen evidence and original after restarting Chrome", async ({
     await enter(first);
     await seed(first);
     await first.getByText("Forest ecology").click();
+    const guideText = first.getByRole("region", { name: "Guide text" });
+    await expect(guideText.locator("ul li")).toHaveText([
+      "Mosses cover damp ground.",
+      "Ferns grow in shade.",
+    ]);
+    await expect(guideText.locator("ol li")).toHaveText([
+      "Observe the understory.",
+      "Record the species.",
+    ]);
+    await expect(first.getByRole("progressbar", { name: "Reading progress" })).toHaveCount(0);
+    await expect(first.getByLabel("Guide version")).toHaveCount(0);
+    await expect(first.getByLabel(/Study progress for/)).toHaveCount(0);
     await first.getByRole("button", { name: /3. Canopy gaps/ }).press("Enter");
-    await first
-      .getByLabel("Study progress for Canopy gaps")
-      .selectOption("Understood", { timeout: 3000 });
-    await expect(first.getByText("1 of 4 understood")).toBeVisible();
     await first.getByText("Back to library").click();
     await expect(
       first
@@ -47,12 +55,6 @@ test("reopen evidence and original after restarting Chrome", async ({
     await expect(
       page.getByRole("heading", { name: "Canopy gaps" }),
     ).toBeInViewport();
-    await expect(page.getByLabel("Study progress for Canopy gaps")).toHaveValue(
-      "understood",
-    );
-    await expect(
-      page.getByLabel("Study progress for Forest layers"),
-    ).toHaveValue("unmarked");
     await page.getByText("Citations").click();
     await expect(
       page.getByText("Saplings tolerate shade.", { exact: true }),
@@ -60,12 +62,6 @@ test("reopen evidence and original after restarting Chrome", async ({
     await expect(page.getByText("Page 7", { exact: true })).toBeVisible();
     await expect(page.getByText(/fictional-oak-2026/)).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await page.getByLabel("Guide version").selectOption("0");
-    await page.getByText("Back to library").click();
-    await page.getByText("Forest ecology").click();
-    await expect(
-      page.getByRole("heading", { name: "Original canopy survey" }),
-    ).toBeVisible();
   } finally {
     await context.close();
   }
@@ -240,6 +236,10 @@ test("move guides between the Library and folders without losing reading progres
     page.getByRole("button", { name: "Dynamics", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Search library").clear();
+  const folderURL = page.url();
+  await ecology.getByRole("button", { name: "Forest ecology", exact: true }).click();
+  await click("Back to library");
+  await expect(page).toHaveURL(folderURL);
   await ecology
     .getByRole("button", { name: "Favorite Forest ecology" })
     .click();
@@ -386,6 +386,8 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await expect(page.getByRole("button", { name: "Focus mode" })).toHaveCount(0);
   const cite = page.getByRole("button", { name: "Citation 2", exact: true });
   await cite.focus();
+  await expect(cite).toHaveCSS("cursor", "pointer");
+  await expect(cite).toHaveCSS("font-size", "12px");
   const before = await cite.boundingBox();
   await page.context().setOffline(true);
   await cite.press("Enter");
@@ -399,7 +401,8 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await page.keyboard.press("Escape");
   await expect(cite).toBeFocused();
   expect(await cite.boundingBox()).toEqual(before);
-  await expect(page.getByText("Back to workspace")).toBeVisible();
+  await expect(page.getByText("Back to library")).toBeVisible();
+  await expect(page.getByText("Back to workspace")).toHaveCount(0);
 });
 
 test("a completed guide reopens at the end after a reload", async ({
@@ -416,13 +419,17 @@ test("a completed guide reopens at the end after a reload", async ({
     page.getByRole("button", { name: /3. Canopy gaps/ }),
   ).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 1100 });
-  await page.getByLabel("Guide text").press("End");
-  await expect(page.getByText("100% read")).toBeVisible();
+  const guideText = page.getByLabel("Guide text");
+  const remaining = () =>
+    guideText.evaluate((pane) => pane.scrollHeight - pane.clientHeight - pane.scrollTop);
+  await guideText.press("End");
+  await expect.poll(remaining).toBeLessThanOrEqual(1);
+  await page.getByText("Back to library").click();
+  await expect(page.locator("article").filter({ hasText: "Forest ecology" })).toContainText("100%");
+  await page.getByRole("button", { name: "Forest ecology", exact: true }).click();
   await page.reload();
-  await expect(page.getByText("Back to workspace")).toBeVisible();
-  await expect(
-    page.getByLabel("Study progress for Succession"),
-  ).toBeInViewport();
+  await expect(page.getByText("Back to library")).toBeVisible();
+  await expect.poll(remaining).toBeLessThanOrEqual(1);
 });
 
 test("the Library keeps sidebar folder links and workspace search still works", async ({
@@ -453,7 +460,8 @@ test("the default format applies to new guides and can be overridden", async ({
   page,
 }) => {
   await enter(page);
-  const profile = page.getByRole("button", { name: "Profile menu" });
+  await expect(page.getByRole("button", { name: "Profile menu" })).toHaveCount(0);
+  const profile = page.getByRole("button", { name: "Account menu" });
   await expect(profile.locator(".avatar")).toHaveCSS("width", "42px");
   await expect(profile.locator(".avatar")).toHaveCSS("height", "34px");
   await profile.click();

@@ -187,6 +187,7 @@ test("drafts follow the pilot and folder across a browser restart", async ({
     const page = await context.newPage();
     await page.goto("/library");
     await page.getByRole("button", { name: "Biology", exact: true }).click();
+    const folderURL = page.url();
     await page.getByRole("button", { name: "Create in folder" }).click();
     await expect(page.getByLabel("Paste notes")).toHaveValue("Biology notes");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -198,8 +199,13 @@ test("drafts follow the pilot and folder across a browser restart", async ({
     await page.getByLabel(/I approve submitting/).check();
     await page.getByRole("button", { name: "Generate", exact: true }).click();
     await expect(page.getByLabel("Guide text")).toContainText("Biology notes");
+    await expect(page.getByRole("button", { name: "Back to library", exact: true })).toHaveCount(0);
     await page
-      .getByRole("button", { name: "Back to library", exact: true })
+      .getByRole("button", { name: "Back to workspace", exact: true })
+      .click();
+    await expect(page).toHaveURL(folderURL);
+    await page
+      .getByRole("button", { name: "Back to Library", exact: true })
       .click();
     await expect(
       page.getByRole("button", { name: "Study guide", exact: true }),
@@ -357,6 +363,9 @@ test("accepted generation survives closing Chrome and saves once", async ({
     await back.reload();
 
     await expect(back.getByText("Citations")).toBeVisible();
+    await expect(back.getByRole("button", { name: "Back to library" })).toHaveCount(0);
+    await back.getByRole("button", { name: "Back to workspace" }).click();
+    await expect(back).toHaveURL(/\/library$/);
   } finally {
     await context.close();
   }

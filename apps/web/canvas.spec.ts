@@ -70,7 +70,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await expect(connect).toBeHidden();
     await site.goto(baseURL + "/library");
     await site.getByText("Continue with Google").click();
-    await site.getByLabel("Profile menu").waitFor();
+    await site.getByLabel("Account menu").waitFor();
     await canvas.bringToFront();
     await connect.click();
     await expect(panel.getByText(/ada@example.org/)).toBeVisible();
@@ -142,7 +142,7 @@ test("Canvas selection stays local through review and quick creation", async ({
       "The canopy shelters birds.",
     );
     await site.keyboard.press("Escape");
-    await site.getByText("Back to library").click();
+    await site.getByText("Back to workspace").click();
     await canvas.bringToFront();
     await connect.click();
     const quick = panel.getByText("Create offline outline");

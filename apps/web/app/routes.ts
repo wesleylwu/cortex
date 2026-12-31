@@ -28,10 +28,35 @@ function subscribe(update: () => void) {
   };
 }
 
-export function visit(path: string, replace = false) {
+type WorkspaceOrigin = { path: string; generated?: boolean };
+
+export function visit(path: string, replace = false, origin?: WorkspaceOrigin) {
   if (address() === path) return;
-  history[replace ? "replaceState" : "pushState"](null, "", path);
+  history[replace ? "replaceState" : "pushState"](origin ?? null, "", path);
   window.dispatchEvent(new Event("workspace-navigation"));
+}
+
+function workspaceOrigin(fallback: string) {
+  const origin = address();
+  const path = /^\/(?:home|library|(?:folders|courses)\/[^/?]+)(?:\?|$)/.test(origin)
+    ? origin
+    : location.pathname === "/create"
+      ? history.state?.path ?? fallback
+      : fallback;
+  return path;
+}
+
+export function visitCreator(query = "") {
+  visit("/create" + query, false, { path: workspaceOrigin("/library") });
+}
+
+export function visitGuide(id: string, generated = false, fallback = "/library") {
+  const path = workspaceOrigin(fallback);
+  visit("/guides/" + encodeURIComponent(id), false, { path, generated });
+}
+
+export function guideReturn(): WorkspaceOrigin {
+  return history.state?.path ? history.state : { path: "/library" };
 }
 
 export function signInRoute(remember: boolean) {

@@ -109,7 +109,7 @@ export function synchronize(
           );
         if (saved.revision !== base.revision) await sync.put(saved, "base");
       });
-      status("Library synced");
+      status("");
     } catch {
       if (!signal.aborted)
         status(

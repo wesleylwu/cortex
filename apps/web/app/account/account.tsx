@@ -17,6 +17,8 @@ import {
   enterWorkspace,
   signInRoute,
   visit,
+  visitCreator,
+  visitGuide,
 } from "../routes";
 
 import { Library } from "../library";
@@ -319,7 +321,8 @@ function Workspace({
       if (!active) return false;
       if (data.quick) await quickOutline(account.id, draft);
       if (!active) return false;
-      visit(data.quick ? "/guides/" + encodeURIComponent(draft.id) : "/create");
+      if (data.quick) visitGuide(draft.id, true, "/home");
+      else visitCreator();
       showSettings(false);
       receive(data.quick ? { id: draft.id } : { draft, id: "" });
       setLibrary(true);

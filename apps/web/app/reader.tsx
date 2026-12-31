@@ -1,9 +1,8 @@
-import { Quote, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   openLibrary,
   type SavedGuide,
-  type Assessment,
   type Position,
   type Version,
 } from "./library-store";
@@ -35,49 +34,15 @@ function Evidence({
     </figure>
   );
 }
-export function Reader({
-  owner,
-  guide,
-  close,
-}: {
-  owner: string;
-  guide: SavedGuide;
-  close: () => void;
-}) {
-  const savedIndex = guide.readingVersion ?? guide.versions.length - 1;
-  const [index, setIndex] = useState(savedIndex);
+export function Reader({ owner, guide }: { owner: string; guide: SavedGuide }) {
+  const latest = guide.versions.findLastIndex((version) => !version.conflictTitle);
+  const index = latest < 0 ? guide.versions.length - 1 : latest;
   return (
     <div className="reader grid min-w-0 gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <button className="link" onClick={close}>
-          Back to library
-        </button>
-        <select
-          className="max-w-full"
-          aria-label="Guide version"
-          value={index}
-          onChange={(e) => setIndex(Number(e.target.value))}
-        >
-          {guide.versions.map((_, i) => (
-            <option key={i} value={i}>
-              {guide.versions[i].conflictTitle
-                ? "Conflict · " + guide.versions[i].conflictTitle
-                : i
-                  ? "Version " + (i + 1)
-                  : "Original guide"}
-            </option>
-          ))}
-        </select>
-      </div>
       <h1 className="leading-tight">{guide.title}</h1>
       <ReadingPane
         owner={owner}
         id={guide.id}
-        switching={index !== savedIndex}
-        progress={
-          guide.versions[index].position?.percent ??
-          (index === savedIndex ? guide.progress : 0)
-        }
         index={index}
         key={index}
         version={guide.versions[index]}
@@ -86,42 +51,66 @@ export function Reader({
   );
 }
 
+function SectionBody({ lines }: { lines: string[] }) {
+  const blocks: {
+    kind: "paragraph" | "bullets" | "numbered";
+    lines: string[];
+    start?: number;
+  }[] = [];
+  let current: (typeof blocks)[number] | undefined;
+  for (const line of lines) {
+    if (!line.trim()) {
+      current = undefined;
+      continue;
+    }
+    const bullet = /^\s*[-*•]\s+(.+)$/.exec(line);
+    const numbered = /^\s*(\d{1,9})[.)]\s+(.+)$/.exec(line);
+    const kind = bullet ? "bullets" : numbered ? "numbered" : "paragraph";
+    if (current?.kind !== kind) {
+      current = {
+        kind,
+        lines: [],
+        start: numbered ? Number(numbered[1]) : undefined,
+      };
+      blocks.push(current);
+    }
+    current.lines.push(bullet?.[1] ?? numbered?.[2] ?? line);
+  }
+  return blocks.map(({ kind, lines, start }, index) => {
+    if (kind === "paragraph")
+      return (
+        <p className="m-0 whitespace-pre-line" key={index}>
+          {lines.join("\n")}
+        </p>
+      );
+    const List = kind === "numbered" ? "ol" : "ul";
+    return (
+      <List
+        className={`space-y-1 pl-6 ${kind === "numbered" ? "list-decimal" : "list-disc"}`}
+        key={index}
+        start={start}
+      >
+        {lines.map((line, item) => (
+          <li key={item}>{line}</li>
+        ))}
+      </List>
+    );
+  });
+}
+
 function ReadingPane({
   owner,
   id,
   index,
-  progress,
-  switching,
   version,
 }: {
   owner: string;
   id: string;
   index: number;
-  progress: number;
-  switching: boolean;
   version: Version;
 }) {
   const [failed, fail] = useState(false);
   const initial = useRef(version.position);
-  const store = useRef<ReturnType<typeof openLibrary> | null>(null);
-  function save(
-    change:
-      { position: Position } | { section: number; assessment: Assessment },
-  ) {
-    store.current?.guides
-      .update(id, (guide) => {
-        const current = guide.versions[index];
-        if ("position" in change) {
-          current.position = change.position;
-          guide.progress = change.position.percent;
-          guide.readingVersion = index;
-        } else {
-          current.study ??= {};
-          current.study[change.section] = change.assessment;
-        }
-      })
-      .catch(() => fail(true));
-  }
 
   const { citations, content } = version;
   const sources = new Map(
@@ -163,13 +152,8 @@ function ReadingPane({
 
   useLayoutEffect(() => {
     const library = openLibrary(owner);
-    store.current = library;
     const element = pane.current!;
     const position = initial.current;
-    if (switching)
-      library.guides
-        .update(id, { readingVersion: index, progress: position?.percent ?? 0 })
-        .catch(() => fail(true));
     if (position) {
       const target = element.children[position.section] as HTMLElement;
       if (target)
@@ -179,6 +163,7 @@ function ReadingPane({
             : target.offsetTop + target.offsetHeight * position.fraction;
     }
     let last = element.scrollTop;
+    let saved: Promise<unknown> = Promise.resolve();
     function record() {
       const top = element.scrollTop;
       if (top === last) return;
@@ -188,18 +173,23 @@ function ReadingPane({
       const target = sections[section];
       if (!target) return;
       const distance = element.scrollHeight - element.clientHeight;
-      save({
-        position: {
-          section,
-          fraction: (top - target.offsetTop) / target.offsetHeight,
-          percent:
-            distance <= 0
-              ? 0
-              : distance - top <= 1
-                ? 100
-                : Math.floor((100 * top) / distance),
-        },
-      });
+      const position: Position = {
+        section,
+        fraction: (top - target.offsetTop) / target.offsetHeight,
+        percent:
+          distance <= 0
+            ? 0
+            : distance - top <= 1
+              ? 100
+              : Math.floor((100 * top) / distance),
+      };
+      saved = library.guides
+        .update(id, (guide) => {
+          guide.versions[index].position = position;
+          guide.progress = position.percent;
+          guide.readingVersion = index;
+        })
+        .catch(() => fail(true));
     }
     element.addEventListener("scrollend", record);
     window.addEventListener("pagehide", record);
@@ -207,35 +197,17 @@ function ReadingPane({
       record();
       element.removeEventListener("scrollend", record);
       window.removeEventListener("pagehide", record);
-      library.db.close();
+      void saved.then(() => library.db.close());
     };
   }, [owner, id, index]);
-  const understood = Object.values(version.study ?? {}).filter(
-    (v) => v === "understood",
-  ).length;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--muted)]">
-        <div className="flex min-w-32 flex-1 items-center gap-3">
-          <progress
-            aria-label="Reading progress"
-            max={100}
-            value={progress}
-            className="[--bar:var(--accent)]"
-          />
-          {progress}% read
-        </div>
-        <span>
-          {understood} of {blocks.length} understood
-        </span>
-        {!!citations.length && (
-          <button className="link min-h-11" onClick={() => select("all")}>
-            <Quote />
-            Citations
-          </button>
-        )}
-      </div>
-      {failed && <p role="alert">Could not save reading or study progress.</p>}
+      {!!citations.length && (
+        <button className="link w-fit text-sm" onClick={() => select("all")}>
+          Citations
+        </button>
+      )}
+      {failed && <p role="alert">Could not save your reading position.</p>}
       <div className="relative">
         <details
           ref={contents}
@@ -263,55 +235,32 @@ function ReadingPane({
           role="region"
           aria-label="Guide text"
           tabIndex={0}
-          className="guide-text relative mx-auto min-w-0 overflow-y-auto rounded-2xl border border-[var(--line)] text-[17px] leading-8"
+          className="guide-text relative mx-auto min-w-0 overflow-y-auto text-base leading-[1.65]"
         >
           {blocks.map((block, i) => {
-            const [heading, ...lines] = block.split("\n");
+            const [heading, ...lines] = block.split(/\r?\n/);
             return (
               <section
                 key={i}
                 tabIndex={-1}
-                className="grid gap-4 border-b border-[var(--line)] p-5 last:border-0 sm:p-8 -outline-offset-4"
+                className="grid gap-3 px-1 pt-7 pb-3 first:pt-1 last:pb-6 sm:px-3 -outline-offset-4"
               >
-                <h3 className="!text-[22px]">{heading}</h3>
-                {lines
-                  .join("\n")
-                  .split(/\n{2,}/)
-                  .filter(Boolean)
-                  .map((paragraph, j) => (
-                    <div className="whitespace-pre-wrap" key={j}>
-                      {paragraph}
-                    </div>
-                  ))}
-                <div className="flex flex-wrap gap-2">
-                  {references[i].map((j) => (
-                    <button
-                      key={j}
-                      aria-label={"Citation " + (j + 1)}
-                      className="link min-h-11 rounded-full px-4 text-sm font-semibold bg-[var(--active)]"
-                      onClick={() => select(j)}
-                    >
-                      <Quote /> [{j + 1}]
-                    </button>
-                  ))}
-                </div>
-                <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">
-                  Study progress{" "}
-                  <select
-                    aria-label={"Study progress for " + heading}
-                    value={version.study?.[i] ?? "unmarked"}
-                    onChange={(e) =>
-                      save({
-                        section: i,
-                        assessment: e.target.value as Assessment,
-                      })
-                    }
-                  >
-                    <option value="unmarked">Unmarked</option>
-                    <option value="review">Needs review</option>
-                    <option value="understood">Understood</option>
-                  </select>
-                </label>
+                <h2 className="m-0! text-xl! leading-snug">{heading}</h2>
+                <SectionBody lines={lines} />
+                {!!references[i].length && (
+                  <div className="flex flex-wrap gap-1">
+                    {references[i].map((j) => (
+                      <button
+                        key={j}
+                        aria-label={"Citation " + (j + 1)}
+                        className="link min-h-6 min-w-6 justify-center rounded px-1 text-xs!"
+                        onClick={() => select(j)}
+                      >
+                        [{j + 1}]
+                      </button>
+                    ))}
+                  </div>
+                )}
               </section>
             );
           })}

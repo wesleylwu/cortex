@@ -104,10 +104,12 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: currentColor;
 }
-button,
+button:enabled,
+[data-slot="button"]:not(:disabled, [aria-disabled="true"]),
+[role="button"]:not([aria-disabled="true"]),
 select,
 summary,
-[role="menuitem"],
+[role="menuitem"]:not([aria-disabled="true"], [data-disabled]),
 input:is([type="checkbox"], [type="radio"], [type="file"]) {
   cursor: pointer;
 }
@@ -1085,6 +1087,12 @@ article header button:enabled:hover {
   max-width: 700px;
   max-height: 65dvh;
   overscroll-behavior: contain;
+}
+.guide-text p {
+  color: inherit;
+}
+.reader .link:hover {
+  text-decoration: underline;
 }
 .contents-list {
   margin-bottom: 12px;
