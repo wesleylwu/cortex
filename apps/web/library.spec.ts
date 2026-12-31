@@ -281,7 +281,14 @@ test("legacy and archived course guides retain their grouping in the Library", a
         notes: "An unfinished guide",
         files: [],
         excluded: [],
-        settings: { instructions: "" },
+        settings: {
+          template: "Notes",
+          depth: "Standard",
+          order: "Topic",
+          include: ["Key concepts", "Terminology"],
+          instructions: "",
+          supplemental: false,
+        },
       }),
     );
     await new Promise<void>((resolve, reject) => {
