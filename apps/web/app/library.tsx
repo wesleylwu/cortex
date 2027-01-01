@@ -498,7 +498,7 @@ export function Library({
         aria-label="Study guides"
         className={
           "mx-auto p-5 grid gap-4 wrap-anywhere " +
-          (creating ? "max-w-[800px]" : "max-w-6xl")
+          (creating ? "max-w-[800px]" : "max-w-7xl")
         }
       >
         <div className="workspace-links flex gap-4 flex-wrap items-center">
@@ -633,7 +633,11 @@ export function Library({
       className="workspace personal wrap-anywhere"
       data-expanded={expanded}
     >
-      <nav hidden={!expanded} aria-label="Library sidebar">
+      <nav
+        className="library-sidebar"
+        hidden={!expanded}
+        aria-label="Library sidebar"
+      >
         <SidebarBrand
           toggleRef={expanded ? sidebar : undefined}
           close={toggleSidebar}

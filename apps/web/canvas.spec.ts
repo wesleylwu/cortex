@@ -134,7 +134,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await site.getByLabel(/Accept omissions/).check();
     await site.getByLabel(/I approve submitting/).check();
     await site.getByRole("button", { name: "Generate", exact: true }).click();
-    await expect(site.getByText("Citations")).toBeVisible();
+    await expect(site.locator(".guide-citations").first()).toBeVisible();
     await expect(
       site.getByRole("heading", { name: "Edited selection" }),
     ).toBeVisible();
@@ -142,11 +142,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await expect(
       site.getByRole("heading", { name: "Edited selection" }),
     ).toBeVisible();
-    await site.getByText("Citations").click();
-    await expect(site.locator("blockquote").first()).toContainText(
-      "The canopy shelters birds.",
-    );
-    await site.keyboard.press("Escape");
+    await expect(site.locator(".guide-citations").filter({ hasText: "Lecture" }).first()).toBeVisible();
     await site.getByText("Back to workspace").click();
     await canvas.bringToFront();
     await connect.click();
@@ -156,20 +152,14 @@ test("Canvas selection stays local through review and quick creation", async ({
     await panel.getByLabel(/Accept omissions/).check();
     await expect(quick).toHaveCSS("cursor", "pointer");
     await quick.click();
-    await expect(site.getByText("Citations")).toBeVisible();
+    await expect(site.locator(".guide-citations").first()).toBeVisible();
     await site.reload();
     await expect(
       site.getByRole("heading", { name: "UCR · 42 study guide" }),
     ).toBeVisible();
-    await site.getByText("Citations").click();
-    await expect(site.locator("blockquote").first()).toContainText(
-      "The canopy shelters birds.",
-    );
+    await expect(site.locator(".guide-citations")).toHaveText("Lecture");
     expect(submissions).toEqual(["POST", "POST"]);
     expect(disclosed).toBe(false);
-    await expect(site.getByRole("dialog", { name: "Evidence" }).locator("figcaption")).toHaveText(
-      "[1]",
-    );
   } finally {
     await context.close();
   }

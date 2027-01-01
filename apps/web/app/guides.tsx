@@ -66,7 +66,7 @@ export function GuideCard({
 }) {
   return (
     <article
-      className={tone ?? "saved-guide min-w-0"}
+      className={`${tone ?? "saved-guide min-w-0"}${card ? " open-card" : ""}`}
       draggable={!!drag}
       onDragStart={drag}
       style={color ? ({ "--bar": color } as React.CSSProperties) : undefined}
@@ -77,7 +77,7 @@ export function GuideCard({
       </header>
       <div className="guide-body p-5">
         <h3>
-          <button className="text-left" onClick={open}>
+          <button className="card-title text-left" onClick={open}>
             {title}
           </button>
         </h3>
