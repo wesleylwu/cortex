@@ -5,7 +5,6 @@ export const commands = [
   "Home",
   "Library",
   "Favorites",
-  "Recent",
   "Trash",
   "Settings",
   "Create study guide",

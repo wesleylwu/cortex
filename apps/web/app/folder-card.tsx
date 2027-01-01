@@ -58,16 +58,30 @@ export function FolderCard({
           {count} {count === 1 ? "guide" : "guides"}
         </small>
       </button>
-      <ActionMenu
-        items={[
-          { label: "Rename folder", select: rename },
-          { label: "Delete folder", select: remove },
-        ]}
-      >
-        <button aria-label={"Folder actions for " + folder.name}>
-          <Ellipsis />
-        </button>
-      </ActionMenu>
+      <FolderActions name={folder.name} rename={rename} remove={remove} />
     </article>
+  );
+}
+
+export function FolderActions({
+  name,
+  rename,
+  remove,
+}: {
+  name: string;
+  rename: () => void;
+  remove: () => void;
+}) {
+  return (
+    <ActionMenu
+      items={[
+        { label: "Rename folder", select: rename },
+        { label: "Delete folder", select: remove },
+      ]}
+    >
+      <button aria-label={"Folder actions for " + name}>
+        <Ellipsis />
+      </button>
+    </ActionMenu>
   );
 }

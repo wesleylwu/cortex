@@ -1,16 +1,14 @@
 import {
-  ThemeSelect,
+  ThemeToggle,
   SettingsDialog,
   type AccountPanel,
 } from "./settings-dialog";
 import {
   BookOpen,
-  Clock,
   House,
   LibraryBig,
   FolderOpen,
   FolderPlus,
-  ListFilter,
   PanelLeftOpen,
   Plus,
   Search,
@@ -21,15 +19,15 @@ import {
 import { useActionDialog } from "./action-dialog";
 import { Button } from "./button";
 import { Dialog } from "radix-ui";
-import { guideTabs, GuideCard, GuideActions } from "./guides";
-import { useRoute, visit } from "./routes";
+import { GuideCard, GuideActions } from "./guides";
+import { guideReturn, useRoute, visit, visitCreator, visitGuide } from "./routes";
 import { Palette } from "./palette";
 import { ActionMenu, ViewTabs } from "./controls";
 import { EmptyFolder, GuideSkeleton, Notice } from "./status";
 import { retentionDays, type Preference } from "./snapshot";
 import { Reader } from "./reader";
 import { Creator, useGeneration, type CanvasDraft } from "./creator";
-import { FolderCard, folderDrop, guideDragType } from "./folder-card";
+import { FolderCard, FolderActions, folderDrop, guideDragType } from "./folder-card";
 import type { Folder } from "./library-folders";
 import { commands, SidebarBrand, useSidebar } from "./navigation";
 import { useEffect, useState, useRef } from "react";
@@ -47,7 +45,6 @@ import {
 const destinations = [
   ["Home", House],
   ["Library", LibraryBig],
-  ["Recent", Clock],
   ["Favorites", Star],
   ["Trash", Trash2],
 ] as const;
@@ -114,12 +111,9 @@ export function Library({
   const selected = section === "guides" ? id : "";
   const folderId = section === "folders" || section === "courses" ? id : "";
   const [palette, showPalette] = useState(false);
-  function select(id: string) {
-    visit(id ? "/guides/" + encodeURIComponent(id) : "/library");
-  }
   function chooseFolder(folder: Folder) {
     closeOnPhone();
-    filter(empty);
+    filter("");
     visit("/folders/" + encodeURIComponent(folder.id));
   }
   const [snapshot, setItems] = useState<{
@@ -144,9 +138,12 @@ export function Library({
   const folder = byId.get(folderId);
   const creationFolderId = params.get("folder") ?? params.get("course");
   const creationFolder = canvas ? undefined : byId.get(creationFolderId ?? "");
+  const creationReturn = creationFolder
+    ? "/folders/" + encodeURIComponent(creationFolder.id)
+    : "/library";
   function backFromCreator() {
     if (creationFolder) chooseFolder(creationFolder);
-    else select("");
+    else visit("/library");
   }
   const items = snapshot?.items;
   const recent = (g: SavedGuide) => g.opened ?? g.created;
@@ -199,9 +196,6 @@ export function Library({
     section === "home" || section === "account" ? "Home" : (view ?? "Library");
   const libraryRoot = tab === "Library" && !folderId;
   const home = tab === "Home";
-  const activityView = home || tab === "Recent";
-
-  const [homeTab, setHomeTab] = useState("Recent");
   const [moving, move] = useState<SavedGuide>();
   const [undo, setUndo] = useState<SavedGuide>();
   useEffect(() => {
@@ -281,16 +275,15 @@ export function Library({
     if (guide && guide.folderId !== folderId && guide.trashed === undefined)
       void handleGuideAction(guide, { folderId });
   }
-  const empty = { query: "", from: "", to: "" };
   const scope = section + "/" + (folderId || view || "");
-  const [savedFilters, setFilters] = useState({ scope, values: empty });
-  const local = savedFilters.scope === scope ? savedFilters.values : empty;
-  function filter(values: typeof empty) {
-    setFilters({ scope, values });
+  const [search, setSearch] = useState({ scope, value: "" });
+  const searchValue = search.scope === scope ? search.value : "";
+  function filter(value: string) {
+    setSearch({ scope, value });
   }
-  const [sort, order] = useState("Newest");
+  const [sort, order] = useState("Last opened");
   const [grid, toggleGrid] = useState(false);
-  const query = local.query.trim().toLowerCase();
+  const query = searchValue.trim().toLowerCase();
   const results = (items ?? [])
     .filter((g) => {
       if (
@@ -298,12 +291,9 @@ export function Library({
         (tab === "Favorites" && !g.favorite)
       )
         return false;
-      const date = new Date(g.created).toLocaleDateString("sv-SE");
       return (
         (!folderId || query || g.folderId === folderId) &&
         (!libraryRoot || query || !g.folderId) &&
-        date >= local.from &&
-        (!local.to || date <= local.to) &&
         [
           g.title,
           byId.get(g.folderId ?? "")?.name ?? "",
@@ -311,20 +301,19 @@ export function Library({
         ].some((text) => text.toLowerCase().includes(query))
       );
     })
-    .sort((a, b) =>
-      activityView
-        ? recent(b) - recent(a)
-        : Number(!!b.pinned) - Number(!!a.pinned) ||
-          (sort === "Title"
-            ? a.title.localeCompare(b.title)
-            : sort === "Newest"
-              ? b.created - a.created
-              : a.created - b.created),
-    );
+    .sort((a, b) => {
+      if (!home) {
+        const pinned = Number(!!b.pinned) - Number(!!a.pinned);
+        if (pinned) return pinned;
+        if (sort === "A–Z") return a.title.localeCompare(b.title);
+      }
+      return (b.opened ?? 0) - (a.opened ?? 0) || b.created - a.created;
+    });
   const generation = useGeneration(owner, token, (id) => {
-    select(id);
+    visitGuide(id, true, creationReturn);
   });
   const guide = items?.find((g) => g.id === selected);
+  const returnTo = guide ? guideReturn() : undefined;
   const { expanded = true, expand, closeOnPhone } = useSidebar();
   const sidebar = useRef<HTMLButtonElement>(null);
 
@@ -337,16 +326,15 @@ export function Library({
     closeOnPhone();
     switch (destination) {
       case "Create study guide":
-        visit(
-          "/create" +
-            (folder ? "?folder=" + encodeURIComponent(folder.id) : ""),
+        visitCreator(
+          folder ? "?folder=" + encodeURIComponent(folder.id) : "",
         );
         break;
       case "Settings":
         settings();
         break;
       default:
-        filter(empty);
+        filter("");
         visit(
           destination === "Home"
             ? "/home"
@@ -358,7 +346,7 @@ export function Library({
   }
 
   function openGuide(guide: SavedGuide) {
-    select(guide.id);
+    visitGuide(guide.id);
     if (guide.trashed === undefined) void handleGuideAction(guide, "Open");
   }
   const globalSearch = (
@@ -380,7 +368,7 @@ export function Library({
     />
   );
   const themeControl = (
-    <ThemeSelect
+    <ThemeToggle
       value={theme}
       change={async (next) => {
         const library = openLibrary(owner);
@@ -477,7 +465,7 @@ export function Library({
           <Button
             onClick={() =>
               void leaveCreator(() => {
-                select(generation.ready);
+                visitGuide(generation.ready, true, creationReturn);
                 generation.dismiss();
               })
             }
@@ -516,15 +504,19 @@ export function Library({
         <div className="workspace-links flex gap-4 flex-wrap items-center">
           <button
             className="link"
-            onClick={() => (creating ? leaveCreator() : select(""))}
+            onClick={() =>
+              returnTo ? visit(returnTo.path) : void leaveCreator()
+            }
           >
-            Back to workspace
+            {returnTo && !returnTo.generated
+              ? "Back to library"
+              : "Back to workspace"}
           </button>
           {globalSearch}
-          <small>{syncStatus}</small>
           <button className="ml-auto" onClick={signOut}>
             Sign out
           </button>
+          {syncStatus && <small>{syncStatus}</small>}
         </div>
         {notices}
         {creating ? (
@@ -537,7 +529,7 @@ export function Library({
             folder={creationFolder}
             independentDraftCourse={snapshot?.independentDraftCourse}
             close={(id) => {
-              if (id) select(id);
+              if (id) visitGuide(id, true, creationReturn);
               else void leaveCreator();
             }}
           />
@@ -547,7 +539,6 @@ export function Library({
               owner={owner}
               key={guide.id}
               guide={guide}
-              close={() => select("")}
             />
           )
         )}
@@ -557,22 +548,14 @@ export function Library({
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map((part) => part[0])
+    .map((part) => Array.from(part)[0])
     .join("")
     .toUpperCase();
-  const profileActions = [
-    { label: "Account settings", select: settings },
-    { label: "Sign out", select: signOut },
-  ];
+  const profileActions = [{ label: "Sign out", select: signOut }];
   const cards = !home && grid;
   const firstGuide =
     (home || (!view && section === "library")) && !items?.length && !query;
-  const hasFilters = Object.values(local).some(Boolean);
-  const visible = !home
-    ? results
-    : homeTab === "Recent"
-      ? results.slice(0, 5)
-      : results.filter((g) => g.favorite);
+  const visible = home ? results.slice(0, 5) : results;
   function guideItem(g: (typeof results)[number], card: boolean) {
     const menu = (action: Action, label: string = action) => ({
       label,
@@ -681,15 +664,30 @@ export function Library({
             <hr />
             <h2>Folders</h2>
             {ranked.map((folder) => (
-              <button
+              <div
                 key={folder.id}
-                aria-current={folderId === folder.id ? "page" : undefined}
-                onClick={() => chooseFolder(folder)}
+                className="sidebar-folder"
                 {...folderDrop((id) => dropGuide(id, folder.id))}
               >
-                <FolderOpen />
-                {folder.name}
-              </button>
+                <button
+                  aria-current={folderId === folder.id ? "page" : undefined}
+                  onClick={() => chooseFolder(folder)}
+                >
+                  <FolderOpen />
+                  <span className="truncate">{folder.name}</span>
+                </button>
+                <FolderActions
+                  name={folder.name}
+                  rename={() => {
+                    closeOnPhone();
+                    void editFolder(folder);
+                  }}
+                  remove={() => {
+                    closeOnPhone();
+                    void removeFolder(folder);
+                  }}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -721,16 +719,11 @@ export function Library({
             </button>
           )}
           {globalSearch}
-          <ActionMenu items={profileActions}>
-            <button aria-label="Profile menu">
-              <span className="avatar">{initials}</span>
-            </button>
-          </ActionMenu>
           {themeControl}
         </div>
         <div className="mx-auto max-w-[1240px] px-[5%] py-8">
           {notices}
-          <small>{syncStatus}</small>
+          {syncStatus && <small>{syncStatus}</small>}
           <h1>
             {folder
               ? folder.name
@@ -743,7 +736,7 @@ export function Library({
           <p>
             {home
               ? "Pick up where you left off."
-              : "Guides created on this device, files and drafts stay here. Other guides and citation excerpts sync to your account."}
+              : "Saved guides and citation excerpts can sync to your account."}
           </p>
           {home && params.get("connect") === "canvas" && (
             <section className="account-card p-5 my-4">
@@ -768,10 +761,23 @@ export function Library({
               ) : (
                 <GuideSkeleton />
               )}
-              <Button onClick={() => select("")}>Open library</Button>
+              <Button onClick={() => visit("/library")}>Open library</Button>
             </div>
           ) : (
             <>
+              {!home && (
+                <label className="flex gap-2 items-center my-4">
+                  <Search />
+                  <input
+                    type="search"
+                    aria-label="Search library"
+                    placeholder="Search library"
+                    className="border rounded-xl p-3"
+                    value={searchValue}
+                    onChange={(e) => filter(e.target.value)}
+                  />
+                </label>
+              )}
               {snapshot && libraryRoot && !query && (
                 <section aria-label="Folders" className="my-5">
                   <div className="heading">
@@ -812,21 +818,6 @@ export function Library({
                   </Button>
                 </div>
               )}
-              {!home && (
-                <label className="flex gap-2 items-center my-4">
-                  <Search />
-                  <input
-                    type="search"
-                    aria-label="Search library"
-                    placeholder="Search library"
-                    className="border rounded-xl p-3"
-                    value={local.query}
-                    onChange={(e) =>
-                      filter({ ...local, query: e.target.value })
-                    }
-                  />
-                </label>
-              )}
               {trash && (
                 <p>
                   Guides are permanently deleted after {retentionDays} days.
@@ -845,55 +836,22 @@ export function Library({
                   )}
                 </div>
               )}
-              {home && results.length > 0 && (
+              {!home && (
                 <ViewTabs
-                  options={guideTabs}
-                  value={homeTab}
-                  change={setHomeTab}
-                />
-              )}
-              {!activityView && (
-                <>
-                  <details key={scope} className="filters">
-                    <summary>
-                      <ListFilter />
-                      Filter
-                    </summary>
-                    <div className="library-filters flex flex-wrap items-end gap-3">
-                      {(["from", "to"] as const).map((key) => (
-                        <label key={key}>
-                          Created {key}
-                          <input
-                            type="date"
-                            value={local[key]}
-                            onChange={(e) =>
-                              filter({ ...local, [key]: e.target.value })
-                            }
-                          />
-                        </label>
-                      ))}
-                      <button className="link" onClick={() => filter(empty)}>
-                        Clear filters
-                      </button>
-                    </div>
-                  </details>
-                  <ViewTabs
-                    options={["List", "Grid"]}
-                    value={grid ? "Grid" : "List"}
-                    change={(v) => toggleGrid(v === "Grid")}
+                  options={["List", "Grid"]}
+                  value={grid ? "Grid" : "List"}
+                  change={(v) => toggleGrid(v === "Grid")}
+                >
+                  <select
+                    aria-label="Sort by"
+                    className="ml-auto"
+                    value={sort}
+                    onChange={(e) => order(e.target.value)}
                   >
-                    <select
-                      aria-label="Sort by"
-                      className="ml-auto"
-                      value={sort}
-                      onChange={(e) => order(e.target.value)}
-                    >
-                      <option>Newest</option>
-                      <option>Oldest</option>
-                      <option>Title</option>
-                    </select>
-                  </ViewTabs>
-                </>
+                    <option>Last opened</option>
+                    <option>A–Z</option>
+                  </select>
+                </ViewTabs>
               )}
               <div className={cards ? "cards" : "rows guide-list"}>
                 {visible.map((g) => guideItem(g, cards))}
@@ -913,7 +871,7 @@ export function Library({
                   ) : (
                     <>
                       <p>
-                        {hasFilters
+                        {query
                           ? "No matching guides"
                           : trash && !items.some((g) => g.trashed !== undefined)
                             ? "Trash is empty"
@@ -923,22 +881,11 @@ export function Library({
                                 ? "No guides filed directly in the Library"
                                 : !items.length
                                   ? "No saved guides yet"
-                                  : home && results.length
-                                    ? homeTab === "Favorites"
-                                      ? "Star a guide to save it here."
-                                      : "Start reading to see progress here."
-                                    : "No matching guides"}
+                                  : "No matching guides"}
                       </p>
-                      {hasFilters ? (
-                        <button className="link" onClick={() => filter(empty)}>
-                          Reset filters
-                        </button>
-                      ) : home && results.length ? (
-                        <button
-                          className="link"
-                          onClick={() => setHomeTab("Recent")}
-                        >
-                          Show recent guides
+                      {query ? (
+                        <button className="link" onClick={() => filter("")}>
+                          Clear search
                         </button>
                       ) : home ||
                         tab === "Library" ||

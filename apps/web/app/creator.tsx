@@ -29,7 +29,6 @@ import { Button } from "./button";
 
 type Draft = {
   step?: number;
-  ai?: boolean;
   files: DocumentRef[];
   excluded: string[];
   notes: string;
@@ -202,7 +201,6 @@ export function Creator({
   const [results, review] = useState<Record<string, ResourceReview>>(
     canvas?.results ?? {},
   );
-  const ai = draft.ai ?? false;
   const [{ omissionsAccepted, sendingApproved }, dispatchApproval] = useReducer(
     reviewApproval,
     initialReviewApproval,
@@ -286,18 +284,16 @@ export function Creator({
     });
   const { resources, parts, chars, gaps, oversized, canCreate } = reviewSelection(
     documents,
-    { excluded, forGemini: step !== 0 && ai },
+    { excluded, forGemini: true },
   );
   const notesPassage = resources[files.length]?.passages[0];
-  const payload = ai ? generationRequest(parts, settings) : "";
   const blocked =
     !title.trim() ||
     !canCreate(omissionsAccepted) ||
-    (ai &&
-      (offline ||
-        !sendingApproved ||
-        !!generation?.pending ||
-        generation?.blocked));
+    offline ||
+    !sendingApproved ||
+    !!generation?.pending ||
+    generation?.blocked;
   async function save() {
     if (!generation || blocked || busy) return;
     dispatchApproval({ type: "clear-sending" });
@@ -312,22 +308,10 @@ export function Creator({
         parts,
         created: Date.now(),
       };
-      if (ai) {
-        generation.waiting.current = job.id;
-        await generation.submit(job, payload);
-        return;
-      }
-      await storeGuide(owner, job, outline(parts, settings), false);
-      const id = job.id;
-      close(id);
-    } catch (error) {
-      fail(
-        error instanceof CitationError
-          ? "Generation failed. " + error.message
-          : ai
-            ? "Generation failed. Review the selection and try again or save offline."
-            : "Could not save guide. Check storage and retry.",
-      );
+      generation.waiting.current = job.id;
+      await generation.submit(job, generationRequest(parts, settings));
+    } catch {
+      fail("Could not start generation. Try again.");
     } finally {
       run(false);
     }
@@ -451,21 +435,8 @@ export function Creator({
                     </button>
                   )}
                 </div>
-                <p role="status">
-                  {!result
-                    ? busy
-                      ? "Reading PDF…"
-                      : "Reconnect required"
-                    : result.issue
-                      ? "Needs attention"
-                      : result.passages.length +
-                        " pages · " +
-                        (resource.hasWarnings
-                          ? "Check warnings"
-                          : "Ready")}
-                </p>
                 {result?.issue && <p>{result.issue}</p>}
-                {!canvas?.results[f.key] && !result?.passages.length && (
+                {!busy && !canvas?.results[f.key] && !result?.passages.length && (
                   <label>
                     Reconnect {i + 1} · {f.name}{" "}
                     <input
@@ -480,32 +451,33 @@ export function Creator({
                     />
                   </label>
                 )}
-                {resource.passages.map((p) => {
-                  const { key, tooShort } = p;
-                  return (
-                    <div key={key}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          disabled={!p.readable || tooShort}
-                          checked={p.included}
-                          onChange={(e) =>
-                            edit({
-                              excluded: e.target.checked
-                                ? excluded.filter((k) => k !== key)
-                                : [...excluded, key],
-                            })
-                          }
-                        />{" "}
-                        {resource.source.title} · {p.location}
-                      </label>
-                      <p className="max-h-40 overflow-auto whitespace-pre-wrap">
-                        {p.text}
-                      </p>
-                      {p.warning || (tooShort && "Too short for Gemini")}
-                    </div>
-                  );
-                })}
+                {canvas?.results[f.key] &&
+                  resource.passages.map((p) => {
+                    const { key, tooShort } = p;
+                    return (
+                      <div key={key}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            disabled={!p.readable || tooShort}
+                            checked={p.included}
+                            onChange={(e) =>
+                              edit({
+                                excluded: e.target.checked
+                                  ? excluded.filter((k) => k !== key)
+                                  : [...excluded, key],
+                              })
+                            }
+                          />{" "}
+                          {resource.source.title} · {p.location}
+                        </label>
+                        <p className="max-h-40 overflow-auto whitespace-pre-wrap">
+                          {p.text}
+                        </p>
+                        {p.warning || (tooShort && "Too short to include")}
+                      </div>
+                    );
+                  })}
               </section>
             );
           })}
@@ -538,25 +510,6 @@ export function Creator({
               }
             />
           </label>
-          <label>
-            How to create{" "}
-            <select
-              value={ai ? "ai" : "offline"}
-              onChange={(e) => {
-                edit({ ai: e.target.value === "ai" });
-              }}
-            >
-              <option value="offline">On this device</option>
-              <option disabled={offline} value="ai">
-                Gemini
-              </option>
-            </select>
-          </label>
-          <p>
-            {ai
-              ? "Gemini writes a guide from public or synthetic materials you approve sending."
-              : "Cortex pulls key passages from your materials on this device."}
-          </p>
         </>
       )}
       {step === 2 && (
@@ -564,31 +517,25 @@ export function Creator({
           <section className="review">
             <h3>{title}</h3>
             {folder && <p>Folder · {folder.name}</p>}
-            <p>
-              {settings.template} · {ai ? "Gemini" : "On this device"}
-            </p>
+            <p>{settings.template}</p>
             {settings.instructions && <p>{settings.instructions}</p>}
-            {files.map((file, i) => (
-              <div key={file.key}>
-                <strong>{file.name}</strong>
-                <p>
-                  {resources[i].issue ||
-                    (!resources[i].passages.length
-                      ? "Omitted · no readable pages"
-                      : resources[i].passages
-                          .map(
-                            (p) =>
-                              p.location +
-                              (!p.included
-                                ? " (omitted)"
-                                : p.warning
-                                  ? " · " + p.warning
-                                  : ""),
-                          )
-                          .join(", "))}
-                </p>
-              </div>
-            ))}
+            {files.map((file, i) => {
+              const resource = resources[i];
+              return (
+                <div key={file.key}>
+                  <strong>{file.name}</strong>
+                  {resource.issue && <p>{resource.issue}</p>}
+                  {!resource.passages.length && <p>Omitted · no readable pages</p>}
+                  {resource.passages
+                    .filter((page) => !page.included || page.warning)
+                    .map((page) => (
+                      <p key={page.key}>
+                        {page.location} · {page.included ? page.warning : "omitted"}
+                      </p>
+                    ))}
+                </div>
+              );
+            })}
             {notesPassage && (
               <p>
                 Pasted notes ·{" "}
@@ -598,23 +545,16 @@ export function Creator({
           </section>
         </>
       )}
-      <p>
-        {parts.length} included pages or notes · {chars} characters ·
-        approximately {Math.ceil(chars / 4)} text tokens
-      </p>
       {oversized && (
-        <p role="alert">Select at most 30 pages and 60,000 characters.</p>
+        <p role="alert">
+          Use up to 30 pages and 60,000 characters. Remove a PDF or shorten
+          your notes.
+        </p>
       )}
       <div role="status">
-        {offline && ai && (
-          <p>
-            Gemini requires a connection. Choose On this device to continue.
-          </p>
-        )}
+        {offline && <p>Reconnect to generate a guide.</p>}
         {notesPassage?.tooShort && (
-          <p>
-            Notes omitted. Enter at least eight characters or choose On this device.
-          </p>
+          <p>Notes omitted. Enter at least eight characters.</p>
         )}
       </div>
       {!chars && <p>Add readable text or reconnect a PDF to create a guide.</p>}
@@ -636,48 +576,20 @@ export function Creator({
               Accept omissions and use readable selections only
             </label>
           )}
-          {ai ? (
-            <div className="grid gap-3 rounded-xl border p-4">
-              <p>
-                Google Gemini via Cortex · Free-tier tests only. Paid keys may
-                incur charges. Google may retain and review free-tier inputs and
-                outputs for product improvement. Cortex keeps submitted material
-                until completion, cancellation or one hour, and the result for
-                up to 24 hours. Reopen this library on this device within 24
-                hours to save it.
-              </p>
-              <p role="status">One job · {generation?.allowance}</p>
-              <p>
-                Cortex verifies your session. Only the numbered text, locations
-                and settings below go to Google. Check for identifying text.
-                Quote matching does not verify claims.
-              </p>
-              <details>
-                <summary>Exact request to Cortex</summary>
-                <pre className="whitespace-pre-wrap max-h-64 overflow-auto">
-                  {payload}
-                </pre>
-              </details>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={sendingApproved}
-                  onChange={(e) =>
-                    dispatchApproval({
-                      type: "approve-sending",
-                      checked: e.target.checked,
-                    })
-                  }
-                />{" "}
-                I confirm all text and instructions are public or synthetic and
-                consent to sending them to Gemini.
-              </label>
-            </div>
-          ) : (
-            <p>
-              This guide stays on this device until you delete it or sign out.
-            </p>
-          )}
+          {generation.allowance && <p role="status">{generation.allowance}</p>}
+          <label>
+            <input
+              type="checkbox"
+              checked={sendingApproved}
+              onChange={(e) =>
+                dispatchApproval({
+                  type: "approve-sending",
+                  checked: e.target.checked,
+                })
+              }
+            />{" "}
+            I approve submitting this public or synthetic material for generation.
+          </label>
         </>
       )}
       {error && <p role="alert">{error}</p>}
@@ -706,11 +618,7 @@ export function Creator({
           </a>
         ) : (
           <Button aria-busy={busy} disabled={blocked} onClick={save}>
-            {busy
-              ? "Working…"
-              : ai
-                ? "Generate with Gemini"
-                : "Create on this device"}
+            {busy ? "Working…" : "Generate"}
           </Button>
         )}
       </footer>{" "}
@@ -791,11 +699,9 @@ async function storeGuide(
 type Usage = {
   monthly_used: number;
   monthly_limit: number;
-  monthly_reset: number;
   used: number;
   limit: number;
   blocked: boolean;
-  reset: number;
 };
 export function useGeneration(
   owner: string,
@@ -946,7 +852,7 @@ export function useGeneration(
           notify(state === "cancelled" ? "Generation cancelled." : "");
           if (state !== "cancelled")
             fail(
-              "Generation failed or expired. Review and try again or save offline.",
+              "Generation failed or expired. Review and try again.",
             );
           return;
         }
@@ -997,17 +903,11 @@ export function useGeneration(
     error,
     cancel: () => setCancel(true),
     blocked: !!limitMessage,
-    allowance: usage
-      ? (limitMessage ? limitMessage + " · " : "") +
-        Math.max(0, usage.limit - usage.used) +
-        " daily jobs remaining · resets " +
-        new Date(usage.reset * 1000).toLocaleString() +
-        " · " +
-        Math.max(0, usage.monthly_limit - usage.monthly_used) +
-        " monthly jobs remaining · resets " +
-        new Date(usage.monthly_reset * 1000).toLocaleString()
-      : usage === null
-        ? "Usage unavailable. You can still create guides on this device."
-        : "Checking daily limits…",
+    allowance:
+      limitMessage || (usage ? dailyJobsRemaining(usage.limit - usage.used) : ""),
   };
+}
+
+function dailyJobsRemaining(count: number) {
+  return count + (count === 1 ? " daily job remaining" : " daily jobs remaining");
 }

@@ -12,7 +12,7 @@ test("a new pilot has an empty personal library", async ({ page }) => {
   await enter(page);
 });
 
-test("reopen evidence and original after restarting Chrome", async ({
+test("reopen the guide and its evidence after restarting Chrome", async ({
   baseURL,
 }, info) => {
   const launch = () =>
@@ -26,11 +26,19 @@ test("reopen evidence and original after restarting Chrome", async ({
     await enter(first);
     await seed(first);
     await first.getByText("Forest ecology").click();
+    const guideText = first.getByRole("region", { name: "Guide text" });
+    await expect(guideText.locator("ul li")).toHaveText([
+      "Mosses cover damp ground.",
+      "Ferns grow in shade.",
+    ]);
+    await expect(guideText.locator("ol li")).toHaveText([
+      "Observe the understory.",
+      "Record the species.",
+    ]);
+    await expect(first.getByRole("progressbar", { name: "Reading progress" })).toHaveCount(0);
+    await expect(first.getByLabel("Guide version")).toHaveCount(0);
+    await expect(first.getByLabel(/Study progress for/)).toHaveCount(0);
     await first.getByRole("button", { name: /3. Canopy gaps/ }).press("Enter");
-    await first
-      .getByLabel("Study progress for Canopy gaps")
-      .selectOption("Understood", { timeout: 3000 });
-    await expect(first.getByText("1 of 4 understood")).toBeVisible();
     await first.getByText("Back to library").click();
     await expect(
       first
@@ -47,12 +55,6 @@ test("reopen evidence and original after restarting Chrome", async ({
     await expect(
       page.getByRole("heading", { name: "Canopy gaps" }),
     ).toBeInViewport();
-    await expect(page.getByLabel("Study progress for Canopy gaps")).toHaveValue(
-      "understood",
-    );
-    await expect(
-      page.getByLabel("Study progress for Forest layers"),
-    ).toHaveValue("unmarked");
     await page.getByText("Citations").click();
     await expect(
       page.getByText("Saplings tolerate shade.", { exact: true }),
@@ -60,18 +62,12 @@ test("reopen evidence and original after restarting Chrome", async ({
     await expect(page.getByText("Page 7", { exact: true })).toBeVisible();
     await expect(page.getByText(/fictional-oak-2026/)).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await page.getByLabel("Guide version").selectOption("0");
-    await page.getByText("Back to library").click();
-    await page.getByText("Forest ecology").click();
-    await expect(
-      page.getByRole("heading", { name: "Original canopy survey" }),
-    ).toBeVisible();
   } finally {
     await context.close();
   }
 });
 
-test("search content and combine filters across views", async ({ page }) => {
+test("search guide content and sort by last opened or A–Z", async ({ page }) => {
   await enter(page);
   await seed(page);
   const search = page.getByLabel("Search library");
@@ -83,17 +79,17 @@ test("search content and combine filters across views", async ({ page }) => {
   await search.fill("biodiversity");
   await expect(page.getByText("Forest ecology")).toBeVisible();
   await expect(page.getByText("Dynamics")).toHaveCount(0);
-  await page.getByText("Filter", { exact: true }).click();
-  await expect(page.getByText("Forest ecology")).toBeVisible();
-  await page.getByLabel("Created from").fill("2026-11-01");
-  await expect(page.getByText("No matching guides")).toBeVisible();
-  await page.getByText("Clear filters").click();
+  await search.fill("no matching content");
+  await page.getByText("Clear search").click();
+  await page.getByRole("button", { name: "Forest ecology", exact: true }).click();
+  await page.getByText("Back to library").click();
   await page.getByText("Grid", { exact: true }).click();
-  await page.getByLabel("Sort by").selectOption("Oldest");
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText([
-    "Forest ecology",
-    "Dynamics",
-  ]);
+  const sort = page.getByLabel("Sort by");
+  const names = page.locator(".cards h3");
+  await expect(sort.locator("option")).toHaveText(["Last opened", "A–Z"]);
+  await expect(names).toHaveText(["Forest ecology", "Dynamics"]);
+  await sort.selectOption("A–Z");
+  await expect(names).toHaveText(["Dynamics", "Forest ecology"]);
 });
 
 test("manage a guide and expire trash at 30 days", async ({
@@ -221,7 +217,12 @@ test("move guides between the Library and folders without losing reading progres
   await expect(ecology).toBeVisible();
   await page.getByLabel("Search library").clear();
 
-  await click("Folder actions for Biology");
+  const sidebar = page.getByRole("navigation", { name: "Library sidebar" });
+  expect(await page.getByLabel("Search library").evaluate((input) =>
+    !!(input.compareDocumentPosition(document.querySelector('[aria-label="Folders"]')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING)
+  )).toBe(true);
+  await sidebar.getByRole("button", { name: "Folder actions for Biology" }).click();
   await page.getByRole("menuitem", { name: "Rename folder" }).click();
   await page.getByLabel("Folder name").fill("Trees");
   await click("Save");
@@ -235,12 +236,17 @@ test("move guides between the Library and folders without losing reading progres
     page.getByRole("button", { name: "Dynamics", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Search library").clear();
+  const folderURL = page.url();
+  await ecology.getByRole("button", { name: "Forest ecology", exact: true }).click();
+  await click("Back to library");
+  await expect(page).toHaveURL(folderURL);
   await ecology
     .getByRole("button", { name: "Favorite Forest ecology" })
     .click();
   await click("Favorites");
   await expect(ecology).toBeVisible();
-  await click("Recent");
+  await click("Home");
+  await expect(page.getByRole("button", { name: "Recent", exact: true })).toHaveCount(0);
   await expect(ecology).toContainText("Last opened");
   await click("Trees");
   await ecology
@@ -260,7 +266,7 @@ test("move guides between the Library and folders without losing reading progres
   await click("Move");
   await expect(ecology).toHaveCount(0);
 
-  await click("Folder actions for Trees");
+  await sidebar.getByRole("button", { name: "Folder actions for Trees" }).click();
   await page.getByRole("menuitem", { name: "Delete folder" }).click();
   await click("Delete folder");
   await expect(ecology).toBeVisible();
@@ -380,6 +386,8 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await expect(page.getByRole("button", { name: "Focus mode" })).toHaveCount(0);
   const cite = page.getByRole("button", { name: "Citation 2", exact: true });
   await cite.focus();
+  await expect(cite).toHaveCSS("cursor", "pointer");
+  await expect(cite).toHaveCSS("font-size", "12px");
   const before = await cite.boundingBox();
   await page.context().setOffline(true);
   await cite.press("Enter");
@@ -393,7 +401,8 @@ test("inspect a contradictory citation on a phone with the keyboard", async ({
   await page.keyboard.press("Escape");
   await expect(cite).toBeFocused();
   expect(await cite.boundingBox()).toEqual(before);
-  await expect(page.getByText("Back to workspace")).toBeVisible();
+  await expect(page.getByText("Back to library")).toBeVisible();
+  await expect(page.getByText("Back to workspace")).toHaveCount(0);
 });
 
 test("a completed guide reopens at the end after a reload", async ({
@@ -410,13 +419,17 @@ test("a completed guide reopens at the end after a reload", async ({
     page.getByRole("button", { name: /3. Canopy gaps/ }),
   ).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 1100 });
-  await page.getByLabel("Guide text").press("End");
-  await expect(page.getByText("100% read")).toBeVisible();
+  const guideText = page.getByLabel("Guide text");
+  const remaining = () =>
+    guideText.evaluate((pane) => pane.scrollHeight - pane.clientHeight - pane.scrollTop);
+  await guideText.press("End");
+  await expect.poll(remaining).toBeLessThanOrEqual(1);
+  await page.getByText("Back to library").click();
+  await expect(page.locator("article").filter({ hasText: "Forest ecology" })).toContainText("100%");
+  await page.getByRole("button", { name: "Forest ecology", exact: true }).click();
   await page.reload();
-  await expect(page.getByText("Back to workspace")).toBeVisible();
-  await expect(
-    page.getByLabel("Study progress for Succession"),
-  ).toBeInViewport();
+  await expect(page.getByText("Back to library")).toBeVisible();
+  await expect.poll(remaining).toBeLessThanOrEqual(1);
 });
 
 test("the Library keeps sidebar folder links and workspace search still works", async ({
@@ -439,6 +452,10 @@ test("the Library keeps sidebar folder links and workspace search still works", 
     name: "Guides, folders and actions",
   });
   await search.fill("Trash");
+  await expect(page.getByRole("option", { name: "Trash Action" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
   await search.press("Enter");
   await expect(page.getByText("Trash is empty")).toBeVisible();
 });
@@ -447,6 +464,13 @@ test("the default format applies to new guides and can be overridden", async ({
   page,
 }) => {
   await enter(page);
+  await expect(page.getByRole("button", { name: "Profile menu" })).toHaveCount(0);
+  const profile = page.getByRole("button", { name: "Account menu" });
+  await expect(profile.locator(".avatar")).toHaveCSS("width", "42px");
+  await expect(profile.locator(".avatar")).toHaveCSS("height", "34px");
+  await profile.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Sign out"]);
+  await page.keyboard.press("Escape");
   await page.getByText("Settings", { exact: true }).click();
   const dialog = page.getByRole("dialog");
   await test
@@ -455,8 +479,12 @@ test("the default format applies to new guides and can be overridden", async ({
       body: await page.screenshot(),
       contentType: "image/png",
     });
-  await dialog.getByRole("tab", { name: "Account" }).press("ArrowRight");
-  await dialog.getByLabel("Theme").selectOption("dark");
+  const account = dialog.getByRole("tab", { name: "Account" });
+  await expect(account).toHaveCSS("justify-content", "center");
+  await expect(account).toHaveCSS("cursor", "pointer");
+  await account.press("ArrowRight");
+  await dialog.getByRole("button", { name: "Dark mode" }).click();
+  await expect(dialog.getByRole("button", { name: "Light mode" })).toBeVisible();
   await dialog.getByRole("tab", { name: "Study preferences" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(dialog).toBeInViewport();

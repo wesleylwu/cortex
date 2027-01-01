@@ -41,7 +41,7 @@ test("Google sign-in saves optional setup across reloads and sign-out clears the
   await otherTab.getByText("Settings", { exact: true }).click();
   await expect(otherTab.getByLabel("School")).toHaveValue("North College");
   await expect(otherTab.getByLabel("Academic term")).toHaveValue("Fall");
-  await page.getByLabel("Profile menu").click();
+  await page.getByLabel("Account menu").click();
   await page.getByText("Sign out").click();
   const discard = page.getByText("Discard and sign out");
   await discard.or(page.getByText("Continue with Google")).waitFor();

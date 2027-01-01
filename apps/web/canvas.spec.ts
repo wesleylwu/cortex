@@ -50,6 +50,10 @@ test("Canvas selection stays local through review and quick creation", async ({
           }),
     );
     await canvas.goto("https://elearn.ucr.edu/courses/42/modules");
+    await expect(canvas.getByRole("button", { name: "Study with Cortex" })).toHaveCSS(
+      "cursor",
+      "pointer",
+    );
     await canvas.getByText("Study with Cortex").click();
     await canvas.bringToFront();
     await panel.goto(
@@ -60,6 +64,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await panel.getByText("Extract content").click();
     const connect = panel.getByText("Connect account", { exact: true });
     await expect(connect).toBeVisible();
+    await expect(connect).toHaveCSS("cursor", "pointer");
     await site.route("http://127.0.0.1:3182/account", (r) =>
       r.fulfill({ contentType: "text/html", body: "Wrong port" }),
     );
@@ -70,7 +75,7 @@ test("Canvas selection stays local through review and quick creation", async ({
     await expect(connect).toBeHidden();
     await site.goto(baseURL + "/library");
     await site.getByText("Continue with Google").click();
-    await site.getByLabel("Profile menu").waitFor();
+    await site.getByLabel("Account menu").waitFor();
     await canvas.bringToFront();
     await connect.click();
     await expect(panel.getByText(/ada@example.org/)).toBeVisible();
@@ -96,29 +101,26 @@ test("Canvas selection stays local through review and quick creation", async ({
       site.getByRole("textbox", { name: "Instructions" }),
     ).toHaveValue("Compare trees");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(site.getByText("Create on this device")).toBeDisabled();
+    await expect(site.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
     await site.getByLabel(/Accept omissions/).check();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site.getByLabel("Paste notes").fill("More trees");
     await reviewMaterials(site);
     await expect(site.getByLabel(/Accept omissions/)).not.toBeChecked();
-    await site.getByRole("button", { name: "Back", exact: true }).click();
-    await site.getByLabel("How to create").selectOption("ai");
-    await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site.getByLabel(/Accept omissions/).check();
-    await site.getByLabel(/I confirm/).check();
+    await site.getByLabel(/I approve submitting/).check();
     await site.getByRole("button", { name: "Back", exact: true }).click();
     await site
       .getByRole("textbox", { name: "Instructions" })
       .fill("Delay fixture");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(site.getByLabel(/I confirm/)).not.toBeChecked();
-    await expect(site.getByText("Generate with Gemini")).toBeDisabled();
+    await expect(site.getByLabel(/I approve submitting/)).not.toBeChecked();
+    await expect(site.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
     expect(submissions).toEqual([]);
     await site.getByLabel(/Accept omissions/).check();
-    await site.getByLabel(/I confirm/).check();
-    await site.getByText("Generate with Gemini").click();
+    await site.getByLabel(/I approve submitting/).check();
+    await site.getByRole("button", { name: "Generate", exact: true }).click();
     await site.getByText("Cancel generation").click();
     await expect(site.getByText("Generation cancelled.")).toBeVisible();
     await site.getByRole("button", { name: "Back", exact: true }).click();
@@ -130,8 +132,8 @@ test("Canvas selection stays local through review and quick creation", async ({
       .fill("Focus on light");
     await site.getByRole("button", { name: "Continue", exact: true }).click();
     await site.getByLabel(/Accept omissions/).check();
-    await site.getByLabel(/I confirm/).check();
-    await site.getByText("Generate with Gemini").click();
+    await site.getByLabel(/I approve submitting/).check();
+    await site.getByRole("button", { name: "Generate", exact: true }).click();
     await expect(site.getByText("Citations")).toBeVisible();
     await expect(
       site.getByRole("heading", { name: "Edited selection" }),
@@ -145,12 +147,14 @@ test("Canvas selection stays local through review and quick creation", async ({
       "The canopy shelters birds.",
     );
     await site.keyboard.press("Escape");
-    await site.getByText("Back to library").click();
+    await site.getByText("Back to workspace").click();
     await canvas.bringToFront();
     await connect.click();
     const quick = panel.getByText("Create offline outline");
     await expect(quick).toBeDisabled();
+    await expect(quick).toHaveCSS("cursor", "not-allowed");
     await panel.getByLabel(/Accept omissions/).check();
+    await expect(quick).toHaveCSS("cursor", "pointer");
     await quick.click();
     await expect(site.getByText("Citations")).toBeVisible();
     await site.reload();

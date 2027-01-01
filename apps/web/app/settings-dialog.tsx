@@ -1,38 +1,46 @@
 import { Dialog, Tabs } from "radix-ui";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "./button";
 import { GuideFormat, guideDefaults } from "./guide-settings";
 
 import type { Preset } from "./snapshot";
 
-export function ThemeSelect({
+export function ThemeToggle({
   value,
   change,
 }: {
-  value: string;
-  change: (next: "light" | "dark" | "system") => void | Promise<void>;
+  value: "light" | "dark" | "system";
+  change: (next: "light" | "dark") => void | Promise<void>;
 }) {
   const [failed, fail] = useState(false);
+  const [systemDark, setSystemDark] = useState(false);
+  useEffect(() => {
+    if (value !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemDark(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [value]);
+  const dark = value === "dark" || (value === "system" && systemDark);
+  const next = dark ? "light" : "dark";
   return (
-    <label>
-      Theme
-      <select
-        value={value}
-        onChange={async (e) => {
+    <div>
+      <Button
+        variant="secondary"
+        onClick={async () => {
           fail(false);
           try {
-            await change(e.target.value as "light" | "dark" | "system");
+            await change(next);
           } catch {
             fail(true);
           }
         }}
       >
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-        <option value="system">System</option>
-      </select>
+        {next === "dark" ? "Dark mode" : "Light mode"}
+      </Button>
       {failed && <span role="alert">Could not save theme.</span>}
-    </label>
+    </div>
   );
 }
 
@@ -103,7 +111,7 @@ export function SettingsDialog({
             </Tabs.Content>
             <Tabs.Content value="Appearance">{appearance}</Tabs.Content>
             <Tabs.Content value="Study preferences">
-              <h3>AI usage</h3>
+              <h3>Generation usage</h3>
               <p>{allowance}</p>
               <GuideFormat
                 value={value}
@@ -117,13 +125,12 @@ export function SettingsDialog({
             </Tabs.Content>
             <Tabs.Content value="Data & privacy">
               <h3>Storage and sync</h3>
-              <p role="status">{sync}</p>
+              {sync && <p role="status">{sync}</p>}
               {!panel.sample && (
                 <>
                   <p>
-                    Guides created on this device, files and drafts stay here.
-                    Other guides, citation excerpts and preferences sync to your
-                    account.
+                    Files, drafts and device-only guides stay here. Saved guides,
+                    citation excerpts and preferences can sync to your account.
                   </p>
                   <p>
                     Signing out clears local data. Save anything you need before

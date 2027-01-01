@@ -25,7 +25,7 @@ export async function seed(page: Page, owner = pilots.ada) {
         }
     ).fixtureLibrary;
     const blocks = [
-      "Understory biodiversity",
+      "Understory biodiversity\nSpecies occupy different layers.\n\n- Mosses cover damp ground.\n- Ferns grow in shade.\n\n1. Observe the understory.\n2. Record the species.",
       "Forest layers\n" + "Leaf litter. ".repeat(600),
       "Canopy gaps",
       "Succession\n" + "Growth. ".repeat(600),
