@@ -94,6 +94,35 @@ test("search guide content and sort by last opened or A–Z", async ({ page }) =
   await card.getByRole("button", { name: "Guide actions for Forest ecology" }).click();
   await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await expect(settings).toBeVisible();
+  for (const label of [
+    "Favorite Forest ecology",
+    "Guide actions for Forest ecology",
+  ]) {
+    const control = card.locator(`button[aria-label="${label}"]`);
+    await expect
+      .poll(() =>
+        control.evaluate((button) => {
+          const bounds = button.getBoundingClientRect();
+          const dialog = document.querySelector(".settings-panel")!;
+          const x = bounds.x + bounds.width / 2;
+          const y = bounds.y + bounds.height / 2;
+          // Include the background control in hit testing to check paint order.
+          const pointerEvents = button.style.pointerEvents;
+          button.style.pointerEvents = "auto";
+          try {
+            return dialog.contains(document.elementFromPoint(x, y));
+          } finally {
+            button.style.pointerEvents = pointerEvents;
+          }
+        }),
+      )
+      .toBe(true);
+  }
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
   const meter = (await card.locator(".meter").boundingBox())!;
   await page.mouse.click(meter.x + meter.width / 2, meter.y + meter.height / 2);
   await expect(page).toHaveURL(/\/guides\/a$/);

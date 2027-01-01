@@ -535,6 +535,7 @@ li .meter {
 }
 .open-card {
   position: relative;
+  isolation: isolate;
 }
 .open-card .card-title::after {
   content: "";
