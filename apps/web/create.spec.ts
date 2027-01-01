@@ -113,7 +113,7 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
   await page.getByLabel("Accept omissions").check();
   await approve.check();
   await submit.click();
-  await expect(page.getByText("Citations")).toBeVisible();
+  await expect(page.locator(".guide-citations").first()).toBeVisible();
   expect(sent).toHaveLength(2);
   expect(sent[1]).not.toContain("same.pdf");
   const submission = JSON.parse(sent[1]);
@@ -132,18 +132,14 @@ test("review duplicate PDFs, reconnect and approve only included material", asyn
     [4, 1],
   ]);
   await page.reload();
-  await page.getByText("Citations").click();
-  const citations = page.getByRole("dialog", { name: "Evidence" });
-  for (const [source, location] of [
-    ["Source 1 · same.pdf", "Page 2"],
-    ["Source 2 · same.pdf", "Page 3"],
+  const citations = page.locator(".guide-citations");
+  for (const location of [
+    "Source 1 · same.pdf · p. 2",
+    "Source 2 · same.pdf · p. 3",
+    "Pasted notes",
   ]) {
-    const entry = citations.locator("figure").filter({ hasText: source });
-    await expect(entry.getByText(location, { exact: true })).toBeVisible();
+    await expect(citations.filter({ hasText: location }).first()).toBeVisible();
   }
-  await expect(
-    citations.locator("blockquote").filter({ hasText: "Synthetic sunlight." }),
-  ).toHaveText("Synthetic sunlight.");
 });
 
 test("drafts follow the pilot and folder across a browser restart", async ({
@@ -242,7 +238,7 @@ test("drafts follow the pilot and folder across a browser restart", async ({
 // Deliberately corrupt the response after API verification to exercise
 // the browser's independent citation checks. The timeout case above uses
 // the real failed-job response from FastAPI.
-test("reject bad evidence and show the verified excerpt", async ({
+test("reject bad evidence and show the verified source", async ({
   page,
 }) => {
   await start(page);
@@ -285,11 +281,8 @@ test("reject bad evidence and show the verified excerpt", async ({
     ).toBeVisible();
   }
   await submit([{ passage: 0, excerpt }]);
-  await page.getByRole("button", { name: "Citation 1" }).click();
-  const evidence = page.getByRole("dialog");
   await expect(page.getByLabel("Guide text").getByText("Shade increases growth.")).toBeVisible();
-  await expect(evidence.locator("blockquote")).toHaveText(excerpt);
-  await expect(evidence.locator("figcaption")).toHaveText("[1]");
+  await expect(page.locator(".guide-citations")).toHaveText("Pasted notes");
 });
 
 test("report a selected page missing from otherwise genuine evidence", async ({
@@ -363,7 +356,7 @@ test("accepted generation survives closing Chrome and saves once", async ({
     await back.getByRole("button", { name: "Open guide", exact: true }).click();
     await back.reload();
 
-    await expect(back.getByText("Citations")).toBeVisible();
+    await expect(back.locator(".guide-citations").first()).toBeVisible();
     await expect(back.getByRole("button", { name: "Back to library" })).toHaveCount(0);
     await back.getByRole("button", { name: "Back to workspace" }).click();
     await expect(back).toHaveURL(/\/library$/);
@@ -433,6 +426,5 @@ test("monthly exhaustion blocks submission while saved guides remain readable", 
   await expect(page.getByRole("button", { name: "Generate", exact: true })).toBeDisabled();
   await page.getByText("Back to workspace").click();
   await page.getByRole("button", { name: "Forest ecology", exact: true }).click();
-  await page.getByText("Citations").click();
-  await expect(page.getByText("Saplings tolerate shade.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Source 1 · Trees · p\. 7/)).toBeVisible();
 });

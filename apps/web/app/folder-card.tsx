@@ -50,8 +50,8 @@ export function FolderCard({
   remove: () => void;
 }) {
   return (
-    <article className="folder-card saved-guide" {...folderDrop(move)}>
-      <button className="min-w-0 text-left" onClick={open}>
+    <article className="folder-card saved-guide open-card" {...folderDrop(move)}>
+      <button className="card-title min-w-0 text-left" onClick={open}>
         <FolderOpen style={{ color: folder.color }} />
         <strong>{folder.name}</strong>
         <small>

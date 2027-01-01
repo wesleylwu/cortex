@@ -1,4 +1,4 @@
-import { Dialog, Tabs } from "radix-ui";
+import { Dialog } from "radix-ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "./button";
 import { GuideFormat, guideDefaults } from "./guide-settings";
@@ -93,26 +93,20 @@ export function SettingsDialog({
           </div>
           <Dialog.Description>{email}</Dialog.Description>
           {panel.alert}
-          <Tabs.Root defaultValue={panel.sample ? "Appearance" : "Account"}>
-            <Tabs.List aria-label="Settings categories">
-              {[
-                "Account",
-                "Appearance",
-                "Study preferences",
-                "Data & privacy",
-              ].map((name) => (
-                <Tabs.Trigger key={name} value={name}>
-                  {name}
-                </Tabs.Trigger>
-              ))}
-            </Tabs.List>
-            <Tabs.Content value="Account" forceMount>
+          <div className="settings-sections">
+            <section aria-labelledby="settings-account">
+              <h3 id="settings-account">Account</h3>
               {panel.form}
-            </Tabs.Content>
-            <Tabs.Content value="Appearance">{appearance}</Tabs.Content>
-            <Tabs.Content value="Study preferences">
-              <h3>Generation usage</h3>
-              <p>{allowance}</p>
+            </section>
+            <section aria-labelledby="settings-appearance">
+              <h3 id="settings-appearance">Appearance</h3>
+              {appearance}
+            </section>
+            <section aria-labelledby="settings-study">
+              <h3 id="settings-study">Study preferences</h3>
+              <p>
+                <strong>Generation usage</strong> · {allowance}
+              </p>
               <GuideFormat
                 value={value}
                 change={(next) => {
@@ -122,9 +116,10 @@ export function SettingsDialog({
               />
               <Button onClick={save}>Save defaults</Button>
               {message && <p role="status">{message}</p>}
-            </Tabs.Content>
-            <Tabs.Content value="Data & privacy">
-              <h3>Storage and sync</h3>
+            </section>
+            <section aria-labelledby="settings-data">
+              <h3 id="settings-data">Data &amp; privacy</h3>
+              <h4 className="font-semibold">Storage and sync</h4>
               {sync && <p role="status">{sync}</p>}
               {!panel.sample && (
                 <>
@@ -141,8 +136,8 @@ export function SettingsDialog({
                   </Button>
                 </>
               )}
-            </Tabs.Content>
-          </Tabs.Root>
+            </section>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

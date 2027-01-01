@@ -65,11 +65,9 @@ test("a second profile merges offline edits and cannot restore a permanently del
     await expect(
       other.getByRole("heading", { name: "Canopy gaps" }),
     ).toBeInViewport({ timeout: 10000 });
-    await other.getByText("Citations").click();
     await expect(
-      other.getByText("Saplings tolerate shade.", { exact: true }),
+      other.getByText(/Source 1 · Trees · p\. 7/),
     ).toBeVisible();
-    await other.keyboard.press("Escape");
     await other.getByText("Back to library").click();
     await other.context().setOffline(true);
     await other

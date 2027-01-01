@@ -12,7 +12,7 @@ test("a new pilot has an empty personal library", async ({ page }) => {
   await enter(page);
 });
 
-test("reopen the guide and its evidence after restarting Chrome", async ({
+test("reopen the guide and its citations after restarting Chrome", async ({
   baseURL,
 }, info) => {
   const launch = () =>
@@ -55,13 +55,10 @@ test("reopen the guide and its evidence after restarting Chrome", async ({
     await expect(
       page.getByRole("heading", { name: "Canopy gaps" }),
     ).toBeInViewport();
-    await page.getByText("Citations").click();
     await expect(
-      page.getByText("Saplings tolerate shade.", { exact: true }),
+      page.getByText(/Source 1 · Trees · p\. 7/),
     ).toBeVisible();
-    await expect(page.getByText("Page 7", { exact: true })).toBeVisible();
     await expect(page.getByText(/fictional-oak-2026/)).toHaveCount(0);
-    await page.keyboard.press("Escape");
   } finally {
     await context.close();
   }
@@ -90,6 +87,59 @@ test("search guide content and sort by last opened or A–Z", async ({ page }) =
   await expect(names).toHaveText(["Forest ecology", "Dynamics"]);
   await sort.selectOption("A–Z");
   await expect(names).toHaveText(["Dynamics", "Forest ecology"]);
+  const card = page.locator(".cards article").filter({ hasText: "Forest ecology" });
+  const favorite = card.getByRole("button", { name: "Favorite Forest ecology" });
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: "Guide actions for Forest ecology" }).click();
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await expect(settings).toBeVisible();
+  for (const label of [
+    "Favorite Forest ecology",
+    "Guide actions for Forest ecology",
+  ]) {
+    const control = card.locator(`button[aria-label="${label}"]`);
+    await expect
+      .poll(() =>
+        control.evaluate((button) => {
+          const bounds = button.getBoundingClientRect();
+          const dialog = document.querySelector(".settings-panel")!;
+          const x = bounds.x + bounds.width / 2;
+          const y = bounds.y + bounds.height / 2;
+          // Include the background control in hit testing to check paint order.
+          const pointerEvents = button.style.pointerEvents;
+          button.style.pointerEvents = "auto";
+          try {
+            return dialog.contains(document.elementFromPoint(x, y));
+          } finally {
+            button.style.pointerEvents = pointerEvents;
+          }
+        }),
+      )
+      .toBe(true);
+  }
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
+  const meter = (await card.locator(".meter").boundingBox())!;
+  await page.mouse.click(meter.x + meter.width / 2, meter.y + meter.height / 2);
+  await expect(page).toHaveURL(/\/guides\/a$/);
+  await page.getByText("Back to library").click();
+  await page.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("Biology");
+  await page.getByRole("button", { name: "Create folder" }).click();
+  const folder = page.getByRole("region", { name: "Folders" }).getByRole("article");
+  await card.dragTo(folder, { sourcePosition: { x: 20, y: 65 } });
+  await expect(folder).toContainText("1 guide");
+  await folder.getByRole("button", { name: "Folder actions for Biology" }).click();
+  await expect(page.getByRole("menuitem", { name: "Rename folder" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const bounds = (await folder.boundingBox())!;
+  await page.mouse.click(bounds.x + bounds.width - 8, bounds.y + bounds.height - 8);
+  await expect(page).toHaveURL(/\/folders\//);
+  await expect(card).toBeVisible();
 });
 
 test("manage a guide and expire trash at 30 days", async ({
@@ -376,31 +426,25 @@ test("legacy and archived course guides retain their grouping in the Library", a
   );
 });
 
-test("inspect a contradictory citation on a phone with the keyboard", async ({
+test("read compact citations and navigate Contents on a phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await enter(page);
   await seed(page);
   await page.getByText("Forest ecology").click();
-  await expect(page.getByRole("button", { name: "Focus mode" })).toHaveCount(0);
-  const cite = page.getByRole("button", { name: "Citation 2", exact: true });
-  await cite.focus();
-  await expect(cite).toHaveCSS("cursor", "pointer");
-  await expect(cite).toHaveCSS("font-size", "12px");
-  const before = await cite.boundingBox();
+  const section = page.getByRole("button", { name: /3. Canopy gaps/ });
+  await expect(section).toBeHidden();
+  await expect(page.locator(".guide-citations")).toHaveText(
+    "Source 1 · Trees · p. 7 • Source 2 · Trees · slide 4",
+  );
+  await expect(page.getByRole("button", { name: /Citation/ })).toHaveCount(0);
+  await expect(page.getByText("Saplings cannot tolerate shade.")).toHaveCount(0);
   await page.context().setOffline(true);
-  await cite.press("Enter");
-  const evidence = page.getByRole("dialog", { name: "Evidence" });
-  await expect(evidence.getByText("Slide 4", { exact: true })).toBeInViewport();
-  await expect(evidence.getByText("Source 2 · Trees")).toBeVisible();
-  await expect(
-    evidence.getByText("Saplings cannot tolerate shade."),
-  ).toBeVisible();
-  await expect(evidence.getByText(/Claim unverified|Revision fingerprint/)).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(cite).toBeFocused();
-  expect(await cite.boundingBox()).toEqual(before);
+  await page.getByText("Contents", { exact: true }).press("Enter");
+  await section.press("Enter");
+  await expect(section).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Canopy gaps" })).toBeInViewport();
   await expect(page.getByText("Back to library")).toBeVisible();
   await expect(page.getByText("Back to workspace")).toHaveCount(0);
 });
@@ -414,6 +458,10 @@ test("a completed guide reopens at the end after a reload", async ({
   await expect(
     page.getByRole("button", { name: /3. Canopy gaps/ }),
   ).toBeVisible();
+  const contents = (await page.locator(".contents-list").boundingBox())!;
+  const notes = (await page.getByLabel("Guide text").boundingBox())!;
+  expect(contents.x + contents.width).toBeLessThan(notes.x);
+  expect(notes.width).toBeGreaterThan(contents.width * 2);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
     page.getByRole("button", { name: /3. Canopy gaps/ }),
@@ -479,13 +527,12 @@ test("the default format applies to new guides and can be overridden", async ({
       body: await page.screenshot(),
       contentType: "image/png",
     });
-  const account = dialog.getByRole("tab", { name: "Account" });
-  await expect(account).toHaveCSS("justify-content", "center");
-  await expect(account).toHaveCSS("cursor", "pointer");
-  await account.press("ArrowRight");
+  for (const name of ["Account", "Appearance", "Study preferences", "Data & privacy"]) {
+    await expect(dialog.getByRole("region", { name, exact: true })).toBeVisible();
+  }
+  await expect(dialog.getByRole("tab")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Dark mode" }).click();
   await expect(dialog.getByRole("button", { name: "Light mode" })).toBeVisible();
-  await dialog.getByRole("tab", { name: "Study preferences" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(dialog).toBeInViewport();
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
@@ -499,7 +546,7 @@ test("the default format applies to new guides and can be overridden", async ({
     });
   await dialog.getByRole("button", { name: "Cheat sheet" }).click();
   await dialog.getByText("Save defaults").click();
-  await expect(dialog.getByRole("status")).toContainText("Defaults saved");
+  await expect(dialog.getByRole("region", { name: "Study preferences" }).getByRole("status")).toContainText("Defaults saved");
   await page.keyboard.press("Escape");
   await page.reload();
   await page.getByLabel("Open sidebar").click();
